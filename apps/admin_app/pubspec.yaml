@@ -1,0 +1,27 @@
+name: admin_app
+description: "Admin app: staff-only tools."
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+# ─── THE GATE ──────────────────────────────────────────────────────────
+# Only packages listed here can end up inside this app's build.
+# NOT allowed: customer- or courier-only features
+dependencies:
+  flutter:
+    sdk: flutter
+  domain:
+  design_system:
+  feature_login:
+  feature_admin_dashboard:
+  feature_user_management:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

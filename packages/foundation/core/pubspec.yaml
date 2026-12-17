@@ -1,0 +1,9 @@
+name: core
+description: "Pure Dart basics shared by everything: results, failures, environment contract."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+# dependencies: none – pure Dart, depends on nothing

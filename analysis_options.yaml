@@ -1,0 +1,15 @@
+# One lint setup for the whole repo. Packages inherit it automatically
+# (the analyzer uses the nearest analysis_options.yaml up the folder tree).
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    - prefer_const_constructors
+    - prefer_final_locals
+    - always_use_package_imports
+
+analyzer:
+  errors:
+    # Dependency rule 9: importing a package your pubspec doesn't list is an
+    # ERROR, not a hint. In a workspace such imports can resolve by accident.
+    depend_on_referenced_packages: error

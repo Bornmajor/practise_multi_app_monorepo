@@ -1,0 +1,4 @@
+/// DATA · auth
+library;
+
+export 'src/auth_repository.dart';

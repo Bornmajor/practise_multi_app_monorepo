@@ -1,0 +1,18 @@
+name: fake_backend
+description: "In-memory stand-in for the real server. Enforces roles exactly like a real backend must."
+publish_to: none
+resolution: workspace
+
+# USED BY: apps only (as their ApiTransport during development).
+# Features must NEVER depend on this – they only know ApiClient.
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  api_client:
+  domain:
+
+dev_dependencies:
+  core:
+  test: ^1.25.0

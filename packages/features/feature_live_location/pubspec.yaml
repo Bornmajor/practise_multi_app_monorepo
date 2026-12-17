@@ -1,0 +1,14 @@
+name: feature_live_location
+description: "Shares courier GPS position. The location plugin will be added HERE only."
+publish_to: none
+resolution: workspace
+
+# USED BY: courier_app ONLY
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  design_system:

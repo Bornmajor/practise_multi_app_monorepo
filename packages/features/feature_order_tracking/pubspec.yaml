@@ -1,0 +1,15 @@
+name: feature_order_tracking
+description: "Shows where an order is."
+publish_to: none
+resolution: workspace
+
+# USED BY: customer_app, courier_app
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  design_system:
+  domain:

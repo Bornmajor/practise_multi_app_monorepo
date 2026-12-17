@@ -1,0 +1,13 @@
+name: api_client
+description: "HTTP-shaped access to the shared backend. The transport is injected by each app."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  core:
+
+dev_dependencies:
+  test: ^1.25.0

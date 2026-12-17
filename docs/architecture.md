@@ -1,0 +1,380 @@
+# Architecture
+
+**One codebase → three apps.** This repo is a **monorepo with a modular, multi-app
+architecture**: shared code lives in packages, and each app is a thin shell that
+picks only the packages it needs.
+
+| App | Users | Brand colour |
+|---|---|---|
+| `customer_app` | People ordering | Orange `#E65100` |
+| `courier_app` | Delivery riders | Teal `#00796B` + amber |
+| `admin_app` | Staff | Indigo `#283593` |
+
+All three talk to **one shared backend** (one database, all users). The
+backend — not the apps — decides what each role may see and do. For now that
+backend is an in-memory fake (`backend/fake_backend`); see section 4.
+
+---
+
+## 1. Code organization
+
+```
+practise_multi_app_monorepo/
+├── pubspec.yaml               workspace member list + Melos scripts (no app code)
+├── analysis_options.yaml      one lint setup, inherited by every member
+├── docs/                      this documentation
+├── apps/                      THIN SHELLS — what gets built and shipped
+│   ├── customer_app/
+│   ├── courier_app/
+│   └── admin_app/
+├── backend/                   THE SERVER SIDE — enforces roles
+│   └── fake_backend/          in-memory stand-in (real server later, Phase 7)
+└── packages/
+    ├── foundation/            pure Dart, no Flutter
+    │   ├── core/              Result/Failure, AppEnvironment contract
+    │   └── domain/            shared models: User, Role, Product, Order, OrderItem
+    ├── data/                  talking to the backend
+    │   ├── api_client/        doorway to the backend (transport injected by the app)
+    │   └── auth/              sign-in, session, current role
+    ├── ui/
+    │   └── design_system/     theme, tokens, shared widgets
+    └── features/              vertical slices of the product
+        ├── feature_login/
+        ├── feature_order_tracking/
+        ├── feature_catalog/
+        ├── feature_checkout/
+        ├── feature_delivery_jobs/
+        ├── feature_live_location/
+        ├── feature_admin_dashboard/
+        └── feature_user_management/
+```
+
+### Layers
+
+| Layer | Folder | Contains | Flutter allowed? |
+|---|---|---|---|
+| Apps | `apps/` | Entry point, theme choice, navigation, wiring, platform config | Yes |
+| Features | `packages/features/` | One product capability each: screens + its own data/domain | Yes |
+| UI | `packages/ui/` | Design system | Yes |
+| Data | `packages/data/` | Backend access, auth | No |
+| Backend | `backend/` | The server side: the one place roles are enforced | No |
+| Foundation | `packages/foundation/` | Basic types and shared models | **No** |
+
+### Inside a feature package
+
+```
+feature_x/
+├── pubspec.yaml
+└── lib/
+    ├── feature_x.dart          PUBLIC API — the only file apps import
+    └── src/                    PRIVATE — apps must not import from src/
+        ├── presentation/       screens and widgets
+        ├── domain/             models/logic used only by this feature
+        └── data/               repositories used only by this feature
+```
+
+If a model is needed by **more than one** feature, move it to `foundation/domain`.
+If it is needed by only one, keep it inside that feature.
+
+### Inside an app shell
+
+```
+apps/customer_app/lib/
+├── main.dart                   entry point (becomes main_dev / main_prod in Phase 5)
+├── app.dart                    MaterialApp + AppTheme.build(customerColors)
+├── brand/customer_colors.dart  this app's palette
+└── navigation/home_menu.dart   which features exist + how they connect
+```
+
+A shell should contain **wiring, not business logic**. If you find yourself
+writing logic in an app, it probably belongs in a feature package.
+
+---
+
+## 2. Dependency rules
+
+These rules are what keep the codebase scalable and stop logic leaking between apps.
+
+### Allowed direction
+
+Dependencies only point **down**. Nothing may depend on a layer above it.
+
+```mermaid
+graph TD
+    Apps["apps/*"] --> Features["features/*"]
+    Apps --> UI["ui/design_system"]
+    Apps --> Domain
+    Apps -. "dev only" .-> Backend["backend/fake_backend"]
+    Backend --> Data
+    Backend --> Domain
+    Features --> UI
+    Features --> Data["data/*"]
+    Features --> Domain["foundation/domain"]
+    Data --> Domain
+    Data --> Core["foundation/core"]
+```
+
+`domain` and `core` depend on nothing at all.
+
+### The rules
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | **Packages never depend on apps.** | Apps are the top. A package that knows about an app can't be reused by the others. |
+| 2 | **Features never depend on other features.** The app shell connects them (e.g. catalog → checkout → tracking is chained in `customer_app/lib/navigation/home_menu.dart`). | Keeps features independent, so any app can take one without dragging others in. |
+| 3 | **`foundation/*` and `data/*` are pure Dart** — no `package:flutter` imports. | Reusable by a future Dart backend, CLI tools and fast plain-Dart tests. |
+| 4 | **`design_system` knows nothing about apps or features.** It defines the *shape* of a palette; apps supply the colours. | Brand-neutral, so every app can use it. |
+| 5 | **Each app's `pubspec.yaml` is the gate.** Only listed packages can be compiled into that app. Each app's pubspec names what it is *not* allowed to depend on. | This is the real protection against logic leaks. Tree shaking is a bonus, not a guarantee. |
+| 6 | **Admin-only packages (`feature_admin_dashboard`, `feature_user_management`) may only be listed in `admin_app`.** | Admin logic must never ship in public apps — anyone can decompile an app. |
+| 7 | **Native plugins live in the one feature that needs them** (e.g. the GPS plugin will go only in `feature_live_location`). | Apps that don't use the feature never get the plugin, its code or its permissions. |
+| 8 | **Import a package only through its public file** (`package:feature_x/feature_x.dart`), never `.../src/...`. | `src/` is private and free to change. |
+| 9 | **Every import must be declared in that package's own `pubspec.yaml`.** | In a workspace everything resolves together, so an undeclared import can *seem* to work. The `depend_on_referenced_packages` lint is raised to an **error** in the root `analysis_options.yaml`, so it fails analysis. |
+| 10 | **No secrets in any package or app.** Apps get only public config (base URL, public keys). | Anything shipped in an app can be extracted from it. |
+| 11 | **Only apps may depend on `backend/*`**, to plug the fake backend in as their transport. Features never do; they only know `ApiClient`. `data/*` packages may use it in `dev_dependencies` for tests only. | Swapping the fake for a real server must not touch a single feature. |
+| 12 | **Security rules live in the backend, never only in an app.** Apps may *also* check (e.g. `auth` refuses a courier account in the customer app) for a clear message, but the backend must refuse anyway. | Anyone can call the API directly, skipping the apps. |
+
+### Who uses what (current state)
+
+| Package | Depends on | customer | courier | admin |
+|---|---|:-:|:-:|:-:|
+| core | — | — | — | — |
+| domain | — | ✅ | ✅ | ✅ |
+| api_client | core | — | — | — |
+| auth | core, domain, api_client | — | — | — |
+| fake_backend *(backend/)* | api_client, domain | — | — | — |
+| design_system | — | ✅ | ✅ | ✅ |
+| feature_login | design_system, domain | ✅ | ✅ | ✅ |
+| feature_order_tracking | design_system, domain | ✅ | ✅ | ❌ |
+| feature_catalog | design_system | ✅ | ❌ | ❌ |
+| feature_checkout | design_system | ✅ | ❌ | ❌ |
+| feature_delivery_jobs | design_system | ❌ | ✅ | ❌ |
+| feature_live_location | design_system | ❌ | ✅ | ❌ |
+| feature_admin_dashboard | design_system | ❌ | ❌ | ✅ |
+| feature_user_management | design_system, domain | ❌ | ❌ | ✅ |
+
+`core`, `api_client`, `auth` and `fake_backend` are built and tested (Phase 1)
+but no app is wired to them yet. That happens in Phase 2, starting with customer_app.
+
+### How the rules are enforced
+
+| Today | Later (Phase 6) |
+|---|---|
+| Each app's pubspec gate + comments listing forbidden packages | A `tools/check_dependencies.dart` script that fails on any broken rule |
+| Lints: `depend_on_referenced_packages` (set to error), `always_use_package_imports` | CI runs the check on every change |
+| Code review | Build-output checks proving nothing leaked (see section 6) |
+
+Check what each app actually pulls in at any time:
+
+```
+dart run melos list --graph
+```
+
+---
+
+## 3. Design system
+
+**Shared by every app:** spacing (`AppSpacing`), corner radius (`AppRadius`),
+theme building (`AppTheme.build`), widgets (`AppPrimaryButton`, `AppSectionCard`),
+and status colours (`success`, `warning`, `danger`).
+
+**Different per app:** brand colours only.
+
+How it works:
+
+1. `design_system` defines `AppColors` — the list of colours every app must provide.
+2. Each app fills it in, in its own `lib/brand/<app>_colors.dart`.
+3. The app passes it in: `theme: AppTheme.build(customerColors)`.
+4. Features read colours with `context.appColors.primary` (or `Theme.of(context).colorScheme`).
+
+**Rule:** features never hard-code `Color(0xFF...)`. If they did, that colour
+would look the same in all three apps and per-app branding would break.
+
+To change an app's colours, edit only its `brand/` file.
+
+---
+
+## 4. Backend and data flow
+
+```
+ feature  ──►  ApiClient  ──►  ApiTransport  ──►  FakeBackend   (now: in memory)
+ (screen)     (adds token,     (interface)         HttpTransport (later: real server)
+              returns Result)
+```
+
+- **`ApiClient`** (data/api_client) sends HTTP-shaped requests (`GET /orders/mine`),
+  attaches the session token, and turns every outcome into a `Result`, so
+  features never catch exceptions.
+- **`ApiTransport`** is an interface. The app decides which one to plug in.
+- **`FakeBackend`** (backend/fake_backend) is one database shared by all three
+  apps, and it checks the role on **every** request:
+
+| Endpoint | Allowed for |
+|---|---|
+| `POST /auth/login` | anyone |
+| `GET /products` | any signed-in user |
+| `POST /orders` | customer (prices are taken from the server, never from the app) |
+| `GET /orders/mine` | customer (own orders), courier (assigned orders) |
+| `GET /orders/{id}` | owner, assigned courier, admin. Others get **404**, so they can't even learn the order exists |
+| `GET /courier/jobs`, `POST /courier/jobs/{id}/accept` | courier (second courier gets **409**) |
+| `PATCH /orders/{id}/status` | assigned courier (preparing → pickedUp → delivered), admin |
+| `GET /admin/users`, `/admin/orders`, `/admin/stats` | admin |
+
+- **`AuthRepository`** (data/auth) is created by each app with its own role
+  (`appRole: Role.customer`). Signing in with the wrong kind of account gets a
+  clear message, and no session is kept.
+
+**Practice accounts** (fake, defined in `backend/fake_backend/lib/src/seed_data.dart`),
+all with password `practise123`:
+
+| Email | Role |
+|---|---|
+| `amina@customer.test` | customer |
+| `juma@customer.test` | customer (owns seed order `o1`) |
+| `baraka@courier.test` | courier |
+| `chausiku@admin.test` | admin |
+
+**Known gap, fixed in Phase 5:** while an app depends on `fake_backend` from its
+normal `main.dart`, the fake server code ships inside that app's build. In Phase 5
+only `main_dev.dart` will import it; prod builds will use the real transport, and
+`fake_backend` will be absent from them.
+
+---
+
+## 5. Melos
+
+### What it is for
+
+Pub workspaces (built into Dart) already **resolve** all packages together: one
+`flutter pub get`, one lock file. They don't help you **operate** on 17 packages.
+Melos is a command-line tool that does that:
+
+- **Run one command in every package:** `melos exec -- flutter analyze` instead of
+  `cd`-ing into 17 folders.
+- **Named scripts:** `melos run test`, so everyone (and CI) runs checks the same way.
+- **Filters:** only packages with a `test/` folder, only pure-Dart ones, only one
+  app (`--scope=customer_app`), or only packages changed since `main` (`--diff=main`).
+  This is how CI stays fast as the repo grows.
+- **See the structure:** `melos list --graph` shows what each package depends on.
+- **Versioning and changelogs** (`melos version`), for teams that publish
+  packages. Not needed here.
+
+Melos is **optional**: the project works without it. It's a convenience layer
+on top of the workspace. It was made by Invertase for the FlutterFire repo.
+
+### Where it lives
+
+| What | Where |
+|---|---|
+| Its **configuration** (the scripts) | Root `pubspec.yaml`, under the `melos:` key |
+| Declared as a **dependency** | Root `pubspec.yaml` → `dev_dependencies: melos: ^7.0.0` |
+| Exact **version** locked | Root `pubspec.lock` (currently 7.8.2) |
+| The **downloaded code** | Your machine's shared pub cache, e.g. `%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\melos-7.8.2`, the same place every package you download lives. It is **not** inside this repo. |
+| How it's **run** | `dart run melos …` from the repo root. `dart run` finds it through the root's package list (`.dart_tool/package_config.json`) |
+
+It is **not installed globally**: typing just `melos` won't work. Many teams run
+`dart pub global activate melos` once so they can type `melos run test`. Both
+ways run the same tool with the same config.
+
+It is a **root-only dev dependency**, so it never ends up in any app build.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `dart run melos run analyze` | `flutter analyze` in all 17 members |
+| `dart run melos run test` | Runs both test scripts below |
+| `dart run melos run test:dart` | `dart test` in pure-Dart packages (domain, api_client, auth, fake_backend) |
+| `dart run melos run test:flutter` | `flutter test` in Flutter packages and apps |
+| `dart run melos run format` | Formats all Dart code |
+| `dart run melos list --long` | Lists every member and its path |
+| `dart run melos list --graph` | Shows what each package depends on |
+
+---
+
+## 6. Keeping apps separate (no logic or data leaks)
+
+| Leak type | Prevention |
+|---|---|
+| Dart code / logic | The app's pubspec gate (rule 5) |
+| Native plugins | Plugins live inside the one feature that needs them (rule 7) |
+| Permissions | Each app has its own `AndroidManifest.xml` / `Info.plist` |
+| Assets | Assets belong to the package that uses them |
+| Identity | Separate bundle IDs (`com.practise.customer_app`, `.courier_app`, `.admin_app`), names and icons; separate signing keys later |
+| Config / secrets | Per-app public config only (rule 10) |
+| Data | The backend enforces roles (rule 12). A customer token calling an admin endpoint gets a 403, and this is tested in `backend/fake_backend/test`. Keeping admin code out of public apps is a second layer, not the main protection. |
+
+**Planned verification (Phase 6):**
+- Build each app with `flutter build apk --analyze-size`.
+- Confirm the customer app has no location plugin in `GeneratedPluginRegistrant`.
+- Confirm the customer app has no background-location permission in its merged manifest.
+- Search the customer and courier builds for `UserManagementScreen`. Expect no hits.
+
+---
+
+## 7. How to add things
+
+### A new feature
+1. Create `packages/features/feature_x/` with `pubspec.yaml` (`resolution: workspace`)
+   and `lib/feature_x.dart` exporting from `lib/src/`.
+2. Add `packages/features/feature_x` to the `workspace:` list in the root `pubspec.yaml`.
+3. Depend only on lower layers (section 2). Never on another feature.
+4. List it in the pubspec of each app that should have it, then wire it up in that
+   app's navigation.
+5. Run `flutter pub get` at the root, then `dart run melos run analyze`.
+
+### A new app
+1. From `apps/`: `flutter create --platforms=android,ios --org com.practise --project-name x_app x_app`.
+   - The `android/` and `ios/` folders are **generated** by this command from the
+     Flutter SDK's built-in templates. Nobody writes them by hand.
+   - `--platforms=android,ios` skips web/desktop folders.
+   - `--org com.practise` makes the app ID `com.practise.x_app`, which gives each app
+     its own identity, so they install side by side on one phone.
+   - All three existing apps were created exactly this way.
+2. Delete the generated `pubspec.lock` and `analysis_options.yaml` (the workspace root owns both).
+3. Add `resolution: workspace` to its pubspec, plus only the packages it needs.
+4. Add `lib/brand/x_colors.dart` and pass it to `AppTheme.build`.
+5. Add `apps/x_app` to the root `workspace:` list and run `flutter pub get` at the root.
+
+### A new package
+Packages are written by hand: a package is just a folder with a `pubspec.yaml` and a
+`lib/` folder. (`flutter create --template=package <name>` also works, but it
+generates extra files we would delete.)
+
+---
+
+## 8. Where this architecture comes from
+
+This is not copied from one source. It combines well-established patterns:
+
+| Idea in this project | Reference |
+|---|---|
+| `app` / `feature` / `core` modules; features never depend on each other; the app wires them | Android's official **"Guide to app modularization"** (developer.android.com) and Google's sample app **Now in Android** (GitHub: `android/nowinandroid`). **Closest match**: its Gradle modules map almost one-to-one onto our Dart packages. |
+| Dependencies only point down/inward; pure Dart at the bottom | The **dependency rule** from Robert C. Martin's *Clean Architecture* |
+| Splitting a Flutter app into local packages by layer | **Very Good Ventures**' layered architecture and project templates |
+| Many packages in one repo managed with Melos | **Melos**, created by Invertase to manage the **FlutterFire** repo; **pub workspaces** (dart.dev → "Pub workspaces") |
+| One repository for many products | The **monorepo** approach, e.g. Google's 2016 paper *"Why Google Stores Billions of Lines of Code in a Single Repository"* |
+| Separate customer / driver / merchant apps for one platform | A common pattern at ride-hailing and delivery companies (e.g. Uber has written publicly about shared mobile code across its apps) |
+| Per-app colours through a theme extension | Flutter's `ThemeExtension` API and the "design tokens" idea from design systems |
+
+**Our own choices** (other teams name and group these differently):
+- the `foundation / data / ui / features` folder names (Now in Android puts all of these under `core/`)
+- the numbered list of dependency rules
+- keeping each app's palette inside the app rather than in the design system
+
+---
+
+## 9. Roadmap
+
+Step-by-step tasks, "done when" checks and current status:
+**[roadmap.md](roadmap.md)**. Summary:
+
+| Phase | Goal | Status |
+|---|---|---|
+| 0 | Workspace skeleton, 3 app shells, design system with per-app colours | ✅ Done |
+| 1 | Real `core`/`domain`/`api_client`/`auth` + a fake in-memory backend enforcing roles | ✅ Done |
+| 2 | customer_app end to end (login → catalog → checkout → tracking) | Next |
+| 3 | courier_app: jobs + live location (first native plugin) | |
+| 4 | admin_app: dashboard + user management | |
+| 5 | Flavors (dev / staging / prod) and per-app identity | |
+| 6 | Dependency-rule checker, leak verification, CI | |
+| 7 | *(optional)* Real Dart backend in the monorepo enforcing roles | |

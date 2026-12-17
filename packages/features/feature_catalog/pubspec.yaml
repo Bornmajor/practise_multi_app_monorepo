@@ -1,0 +1,14 @@
+name: feature_catalog
+description: "Browse things to order."
+publish_to: none
+resolution: workspace
+
+# USED BY: customer_app ONLY
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  design_system:

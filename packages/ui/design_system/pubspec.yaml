@@ -1,0 +1,15 @@
+name: design_system
+description: "Shared look & feel. Colours are supplied by each app; everything else is identical."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

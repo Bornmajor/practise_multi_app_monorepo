@@ -1,0 +1,62 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Workspace root. Holds NO app code – it only lists the members and tooling.
+#   apps/      → thin app shells (what gets built and shipped)
+#   packages/  → shared + feature code (what apps pick from)
+# Every member listed below must have `resolution: workspace` in its pubspec.
+# ─────────────────────────────────────────────────────────────────────────────
+name: practise_multi_app_monorepo
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  # foundation layer (pure Dart, no Flutter)
+  - packages/foundation/core
+  - packages/foundation/domain
+  # data layer
+  - packages/data/api_client
+  - packages/data/auth
+  # ui layer
+  - packages/ui/design_system
+  # features (vertical slices)
+  - packages/features/feature_login
+  - packages/features/feature_order_tracking
+  - packages/features/feature_catalog
+  - packages/features/feature_checkout
+  - packages/features/feature_delivery_jobs
+  - packages/features/feature_live_location
+  - packages/features/feature_admin_dashboard
+  - packages/features/feature_user_management
+  # backend (stand-in server – used by apps during development)
+  - backend/fake_backend
+  # apps (shells)
+  - apps/customer_app
+  - apps/courier_app
+  - apps/admin_app
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  melos: ^7.0.0
+
+# Melos reads its config from here (Melos 7 works on top of pub workspaces).
+# Run with:  dart run melos <command>     e.g.  dart run melos run analyze
+# Scripts call the project-local melos via `dart run`, so no global install is
+# needed. (Many teams run `dart pub global activate melos` to just type `melos`.)
+melos:
+  scripts:
+    analyze:
+      description: Analyze every package and app.
+      run: dart run melos exec -c 4 -- flutter analyze --no-pub
+    test:
+      description: Run ALL tests (pure Dart packages, then Flutter packages).
+      run: dart run melos run test:dart && dart run melos run test:flutter
+    test:dart:
+      description: Tests in pure Dart packages (no Flutter) – uses `dart test`.
+      run: dart run melos exec -c 1 --dir-exists=test --no-depends-on=flutter -- dart test
+    test:flutter:
+      description: Tests in Flutter packages and apps – uses `flutter test`.
+      run: dart run melos exec -c 1 --dir-exists=test --depends-on=flutter -- flutter test --no-pub
+    format:
+      description: Format all Dart code in the repo.
+      run: dart format .

@@ -1,0 +1,12 @@
+name: domain
+description: "Shared business models used by all three apps."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+# dependencies: none – domain models are plain Dart
+
+dev_dependencies:
+  test: ^1.25.0

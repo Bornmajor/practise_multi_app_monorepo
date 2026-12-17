@@ -1,0 +1,14 @@
+name: feature_delivery_jobs
+description: "Courier's list of jobs to accept."
+publish_to: none
+resolution: workspace
+
+# USED BY: courier_app ONLY
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  design_system:

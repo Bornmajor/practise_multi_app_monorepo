@@ -1,0 +1,14 @@
+name: feature_admin_dashboard
+description: "Platform stats for staff."
+publish_to: none
+resolution: workspace
+
+# USED BY: admin_app ONLY
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  design_system:

@@ -1,0 +1,28 @@
+name: customer_app
+description: "Customer app: browse, order, track."
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+# ─── THE GATE ──────────────────────────────────────────────────────────
+# Only packages listed here can end up inside this app's build.
+# NOT allowed: feature_delivery_jobs, feature_live_location, feature_admin_*, feature_user_management
+dependencies:
+  flutter:
+    sdk: flutter
+  domain:
+  design_system:
+  feature_login:
+  feature_catalog:
+  feature_checkout:
+  feature_order_tracking:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

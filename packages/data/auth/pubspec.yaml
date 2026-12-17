@@ -1,0 +1,16 @@
+name: auth
+description: "Sign-in, session and the current user. Each app creates it with its own role."
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  core:
+  domain:
+  api_client:
+
+dev_dependencies:
+  fake_backend:
+  test: ^1.25.0
