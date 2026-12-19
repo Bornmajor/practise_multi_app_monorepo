@@ -8,7 +8,7 @@ picks only the packages it needs.
 are for different users of the same business, with different features and one
 shared backend. It is **not** white-label (one app rebranded for many client
 businesses). White-label is practised on its own branch,
-`feature/white-label-apps` (see the README's "Role-based vs white-label").
+`white-label-apps` (see the README's "Role-based vs white-label").
 
 | App | Users | Brand colour |
 |---|---|---|
