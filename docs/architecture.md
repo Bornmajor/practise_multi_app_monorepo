@@ -316,9 +316,75 @@ It is a **root-only dev dependency**, so it never ends up in any app build.
 | `dart run melos list --long` | Lists every member and its path |
 | `dart run melos list --graph` | Shows what each package depends on |
 
+### Testing and building only some apps
+
+Melos filters work because Melos reads every member's pubspec and builds a
+dependency graph. "An app" usually means **the app plus every package it uses**,
+so add `--include-dependencies`.
+
+| Goal | From the repo root (Melos) |
+|---|---|
+| Analyze one app | `dart run melos run analyze --scope=admin_app` |
+| Test one app and all its packages | `dart run melos run test --scope=customer_app --include-dependencies` |
+| Two apps out of three | `dart run melos run test --scope=customer_app --scope=courier_app --include-dependencies` |
+| Everything except one app | `dart run melos run analyze --ignore=admin_app` |
+| What does a shared package affect? | `dart run melos list --scope=feature_order_tracking --include-dependents` |
+| Only what changed since main (CI) | `dart run melos run test --diff=origin/main --include-dependents` |
+
+Inside one app's folder (checks only that folder, not its packages):
+
+```
+cd apps/customer_app
+flutter analyze
+flutter test
+flutter run
+```
+
+**Building** is always per app, run inside the app's folder:
+
+```
+cd apps/courier_app
+flutter build apk --release        # Android
+flutter build ipa --release        # iOS (macOS + Xcode)
+flutter build apk --analyze-size   # what takes up space
+```
+
+**In CI** (e.g. GitHub Actions): on pull requests, run analyze and test with
+`--diff=origin/main --include-dependents` so only affected apps are checked.
+For builds, use a matrix with one job per app (later: per app × flavor) so the
+apps build in parallel.
+
 ---
 
 ## 6. Keeping apps separate (no logic or data leaks)
+
+### What makes app A different from B and C
+
+Three things decide what ends up in an app's build:
+
+| Layer | Decides | Effect |
+|---|---|---|
+| **App's `pubspec.yaml`** (the gate) | What is **allowed** in | Packages that are not listed cannot be imported, and their native plugins are not added |
+| **Imports from `main.dart`** | What is **used** | Only code reachable from the entry point is compiled. Tree shaking removes the rest. |
+| **Native project** (`android/`, `ios/`) | The app's **identity** | Own app ID, name, icon, permissions and signing |
+
+What `flutter build apk` does in, say, `apps/customer_app`:
+
+1. Follows **only this app's** dependencies from its pubspec. The workspace has one lock file, but the build starts here.
+2. Finds native plugins in that dependency tree only, and writes `GeneratedPluginRegistrant`.
+3. Gradle compiles only those plugins and merges only their manifest permissions.
+4. Compiles Dart starting from `lib/main.dart`. Packages that are never imported are never compiled.
+5. Tree shaking (release build) removes unused classes, even in packages that are used.
+6. Bundles only the assets declared by the app and its packages, then packages and signs the APK with the app's own ID.
+
+This was checked with release APKs: geolocator appears only in courier,
+`CatalogScreen` only in customer, and `UserManagementScreen` only in admin.
+
+**Known leak:** every app imports `fake_backend`, so its seed accounts and all
+endpoint code ship in all three apps. Tree shaking cannot remove code that is
+used. The fix is to import it only from `main_dev.dart` (Phase 5 flavors).
+
+### How each leak type is prevented
 
 | Leak type | Prevention |
 |---|---|
@@ -330,7 +396,7 @@ It is a **root-only dev dependency**, so it never ends up in any app build.
 | Config / secrets | Per-app public config only (rule 10) |
 | Data | The backend enforces roles (rule 12). A customer token calling an admin endpoint gets a 403, and this is tested in `backend/fake_backend/test`. Keeping admin code out of public apps is a second layer, not the main protection. |
 
-**Planned verification (Phase 6):**
+**Verification (repeat in Phase 6, after flavors):**
 - Build each app with `flutter build apk --analyze-size`.
 - Confirm the customer app has no location plugin in `GeneratedPluginRegistrant`.
 - Confirm the customer app has no background-location permission in its merged manifest.

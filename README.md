@@ -64,6 +64,15 @@ dart run melos run analyze
 dart run melos run test
 ```
 
+Check or test only one app (plus the packages it uses):
+
+```
+dart run melos run test --scope=customer_app --include-dependencies
+```
+
+More commands (two apps, CI, building): [architecture.md › Testing and building only some apps](docs/architecture.md#testing-and-building-only-some-apps).
+Why app A's build differs from B and C: [architecture.md › What makes app A different](docs/architecture.md#what-makes-app-a-different-from-b-and-c).
+
 ## Requirements
 
 - Flutter 3.35+ / Dart 3.9+ (pub workspaces)
