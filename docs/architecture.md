@@ -435,7 +435,68 @@ generates extra files we would delete.)
 
 ---
 
-## 8. Where this architecture comes from
+## 8. Scalability and limits
+
+**In short:** the code scales well. The limit is not a number of apps. It is
+reached when apps stop sharing enough code, or teams stop moving together.
+
+### Code growth
+
+What keeps it readable: every feature has the same shape and features never
+depend on each other, layers stay flat however many apps there are, and app
+shells stay thin.
+
+What breaks first, and the fix:
+
+| Problem | Starts to hurt | Fix |
+|---|---|---|
+| App shells duplicated (`app.dart`, login page, home menu) | ~4+ apps | Shared `app_bootstrap` package |
+| Dependency rules checked only by people | ~2+ developers / ~20+ packages | Dependency checker in CI |
+| `domain` collects every model | ~15–20+ models | Split by area: `orders_domain`, `users_domain`, … |
+| `design_system` fills with one-off widgets | Gradually | Only add a widget once 2+ features use it |
+| Boilerplate for each new package | Every package | A template generator (e.g. `mason`) |
+| `app_dependencies.dart` grows with features | ~10+ features per app | Each feature exposes one setup function |
+
+### How far it grows
+
+There is no official cut-off. These are rough guidelines for Flutter + pub
+workspace + Melos:
+
+| Size | Status |
+|---|---|
+| 2–5 apps, up to ~50 packages, 1–2 teams | Ideal (this repo: 3 apps, 17 members) |
+| 5–15 apps, ~50–150 packages, a few teams | Works with: dependency checker, affected-only CI (`--diff`), shared bootstrap, `CODEOWNERS`, templates |
+| 15+ apps or many independent teams | Reconsider: split into smaller monorepos by business area, or adopt heavier build tooling (e.g. Bazel) |
+
+### Signs it is no longer the right fit
+
+Watch for these whatever the app count:
+
+1. Apps share little code (less than roughly a quarter).
+2. Teams need different versions of a package or of the Flutter SDK.
+3. Apps have different owners or release rhythms (a partner builds one, or one is sold off).
+4. Some people must not see some apps' code. GitHub cannot hide part of a repo, and `CODEOWNERS` controls who reviews, not who reads.
+5. CI is too slow even with affected-only runs.
+6. Apps move to different technologies (e.g. native Swift/Kotlin).
+
+### Limitations
+
+- **One Flutter SDK and one version of each dependency** for all apps (one `pubspec.lock`). This is the biggest Flutter-specific limit.
+- **Large blast radius.** A breaking change in a shared package breaks every app using it. The upside: you find out in the same PR.
+- **Melos is not a build system.** It runs commands across packages, with no build cache or remote builds.
+- **IDE and analyzer load** grow with the number of packages.
+- **Native setup is not shared.** Each app has its own `android/` and `ios/` folders, multiplied by flavors.
+- **It relies on discipline.** The structure stays clean only if the rules are followed, so automate them.
+
+**Before adding a 4th app:**
+1. The dependency checker.
+2. `app_bootstrap`.
+3. Affected-only CI.
+4. Later, split `domain` once it grows.
+
+---
+
+## 9. Where this architecture comes from
 
 This is not copied from one source. It combines well-established patterns:
 
@@ -456,7 +517,7 @@ This is not copied from one source. It combines well-established patterns:
 
 ---
 
-## 9. Roadmap
+## 10. Roadmap
 
 Step-by-step tasks, "done when" checks and current status:
 **[roadmap.md](roadmap.md)**. Summary:

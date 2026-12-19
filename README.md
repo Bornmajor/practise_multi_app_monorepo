@@ -15,7 +15,7 @@ This is **not** white-label (see [Role-based vs white-label](#role-based-vs-whit
 
 Full details: **[docs/architecture.md](docs/architecture.md)**
 (code organization, dependency rules, design system, backend and test accounts,
-Melos, keeping apps separate, references).
+Melos, keeping apps separate, scalability and limits, references).
 Build order and status: **[docs/roadmap.md](docs/roadmap.md)**.
 
 ## Role-based vs white-label
