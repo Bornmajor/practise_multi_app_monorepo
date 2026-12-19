@@ -8,6 +8,16 @@
 ///   }
 sealed class Result<T> {
   const Result();
+
+  /// Converts the success value (e.g. JSON → model). Failures pass through
+  /// unchanged, so repositories don't repeat the same error handling.
+  Result<R> map<R>(R Function(T value) transform) => switch (this) {
+    Success<T>(:final value) => Success(transform(value)),
+    Failure<T>(:final message, :final statusCode) => Failure(
+      message,
+      statusCode: statusCode,
+    ),
+  };
 }
 
 final class Success<T> extends Result<T> {

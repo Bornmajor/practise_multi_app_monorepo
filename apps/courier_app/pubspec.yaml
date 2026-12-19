@@ -13,8 +13,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  domain:
+  api_client:
+  auth:
   design_system:
+  domain:
+  fake_backend: # dev stand-in server; Phase 5 limits it to main_dev.dart
   feature_login:
   feature_delivery_jobs:
   feature_live_location:

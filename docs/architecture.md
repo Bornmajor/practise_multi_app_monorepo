@@ -135,25 +135,46 @@ graph TD
 
 ### Who uses what (current state)
 
+"Listed" = in the app's own pubspec. Packages reached only through another
+package are marked *(via …)*.
+
 | Package | Depends on | customer | courier | admin |
 |---|---|:-:|:-:|:-:|
-| core | — | — | — | — |
+| core | — | *(via others)* | *(via others)* | *(via others)* |
 | domain | — | ✅ | ✅ | ✅ |
-| api_client | core | — | — | — |
-| auth | core, domain, api_client | — | — | — |
-| fake_backend *(backend/)* | api_client, domain | — | — | — |
-| design_system | — | ✅ | ✅ | ✅ |
-| feature_login | design_system, domain | ✅ | ✅ | ✅ |
-| feature_order_tracking | design_system, domain | ✅ | ✅ | ❌ |
-| feature_catalog | design_system | ✅ | ❌ | ❌ |
-| feature_checkout | design_system | ✅ | ❌ | ❌ |
-| feature_delivery_jobs | design_system | ❌ | ✅ | ❌ |
-| feature_live_location | design_system | ❌ | ✅ | ❌ |
-| feature_admin_dashboard | design_system | ❌ | ❌ | ✅ |
-| feature_user_management | design_system, domain | ❌ | ❌ | ✅ |
+| api_client | core | ✅ | ✅ | ✅ |
+| auth | core, domain, api_client | ✅ | ✅ | ✅ |
+| fake_backend *(backend/)* | api_client, domain | ✅ dev stand-in | ✅ dev stand-in | ✅ dev stand-in |
+| design_system | core | ✅ | ✅ | ✅ |
+| feature_login | design_system, auth, core | ✅ | ✅ | ✅ |
+| feature_order_tracking | design_system, api_client, core, domain | ✅ | ✅ | ❌ |
+| feature_catalog | design_system, api_client, core, domain | ✅ | ❌ | ❌ |
+| feature_checkout *(placeholder)* | design_system | ✅ | ❌ | ❌ |
+| feature_delivery_jobs | design_system, api_client, core, domain | ❌ | ✅ | ❌ |
+| feature_live_location *(placeholder)* | design_system, **geolocator** (native) | ❌ | ✅ | ❌ |
+| feature_admin_dashboard | design_system, api_client, core, domain | ❌ | ❌ | ✅ |
+| feature_user_management | design_system, api_client, core, domain | ❌ | ❌ | ✅ |
 
-`core`, `api_client`, `auth` and `fake_backend` are built and tested (Phase 1)
-but no app is wired to them yet. That happens in Phase 2, starting with customer_app.
+### What the implemented features show
+
+| Pattern | Where to look |
+|---|---|
+| Shared by **all** apps | `feature_login`: the shell passes an `AuthRepository` set up for its role. No data/ or domain/ code of its own (empty layers are fine). |
+| Shared by **two** apps | `feature_order_tracking`: identical code in customer and courier. The backend returns different orders per role, and the shell sets the title ("My orders" vs "My deliveries"). |
+| **Unique** to one app | `feature_catalog` (customer), `feature_delivery_jobs` (courier), `feature_admin_dashboard` and `feature_user_management` (admin) |
+| A model only one feature needs stays in that feature | `DashboardStats` in `feature_admin_dashboard/lib/src/domain/` |
+| Features connected only by the shell | customer `home_menu.dart`: catalog → checkout → my orders |
+| Composition root | `apps/*/lib/di/app_dependencies.dart`: the one place repositories are created |
+| Shared loading / error UI | `AppAsyncView` in `design_system` |
+
+Every feature follows the same three layers:
+
+```
+lib/src/data/          XRepository     ApiClient → JSON → domain models (Result)
+lib/src/domain/        pure functions   e.g. searchProducts, nextCourierAction
+lib/src/presentation/  screens          receive the repository via constructor
+test/                  unit tests for the domain/ logic
+```
 
 ### How the rules are enforced
 
@@ -372,7 +393,7 @@ Step-by-step tasks, "done when" checks and current status:
 |---|---|---|
 | 0 | Workspace skeleton, 3 app shells, design system with per-app colours | ✅ Done |
 | 1 | Real `core`/`domain`/`api_client`/`auth` + a fake in-memory backend enforcing roles | ✅ Done |
-| 2 | customer_app end to end (login → catalog → checkout → tracking) | Next |
+| 2 | customer_app end to end (login → catalog → checkout → tracking) | In progress: login, catalog (search) and tracking done; cart + checkout left |
 | 3 | courier_app: jobs + live location (first native plugin) | |
 | 4 | admin_app: dashboard + user management | |
 | 5 | Flavors (dev / staging / prod) and per-app identity | |

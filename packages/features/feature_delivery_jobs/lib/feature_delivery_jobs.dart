@@ -1,6 +1,6 @@
 /// FEATURE · feature_delivery_jobs
-/// Public API of this feature: only what is exported here can be used by apps.
-/// Rule: features never import other features – the APP SHELL connects them.
+/// USED BY: courier_app ONLY.
 library;
 
+export 'src/data/delivery_jobs_repository.dart';
 export 'src/presentation/delivery_jobs_screen.dart';
