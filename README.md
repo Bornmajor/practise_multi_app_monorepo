@@ -1,4 +1,4 @@
-# practise_multi_app_monorepo
+# Flutter Multi-App Monorepo: One Codebase, Many Apps
 
 **One Flutter codebase → many apps.** A practice monorepo for the two most
 common multi-app patterns. Each one has its own branch with the details.
