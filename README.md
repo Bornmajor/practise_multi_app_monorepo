@@ -1,4 +1,4 @@
-# practise_multi_app_monorepo
+# Flutter Multi-App Monorepo: One Codebase, Many Apps
 
 > **You are on `white-label-apps`.** This branch practises white-label
 > apps. Start with **[docs/white-label.md](docs/white-label.md)**. The rest of
