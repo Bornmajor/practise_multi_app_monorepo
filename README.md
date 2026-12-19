@@ -1,4 +1,4 @@
-# practise_multi_app_monorepo
+# Flutter Multi-App Monorepo: One Codebase, Many Apps
 
 > **You are on `role-based-apps`.** This branch holds the detailed role-based
 > project. Overview of both tracks: the `main` branch README.
@@ -17,6 +17,8 @@ Full details: **[docs/architecture.md](docs/architecture.md)**
 (code organization, dependency rules, design system, backend and test accounts,
 Melos, keeping apps separate, scalability and limits, references).
 Build order and status: **[docs/roadmap.md](docs/roadmap.md)**.
+dev / staging / prod (set up in customer_app): **[docs/flavors.md](docs/flavors.md)**.
+Explaining this project in an interview: **[docs/interview-notes.md](docs/interview-notes.md)**.
 
 ## Role-based vs white-label
 
@@ -38,7 +40,7 @@ on that branch.
 
 ```
 apps/        customer_app · courier_app · admin_app       (thin shells)
-packages/    foundation/ · data/ · ui/ · features/        (shared + feature code)
+packages/    foundation/ · data/ · ui/ · shell/ · features/ (shared + feature code)
 backend/     fake_backend                                 (in-memory server, enforces roles)
 ```
 
@@ -50,19 +52,29 @@ Install dependencies once, from the repo root (this covers every app and package
 flutter pub get
 ```
 
-Run one app:
+Run one app (customer_app starts its dev flavor):
 
 ```
 cd apps/customer_app
 flutter run
 ```
 
+customer_app in a specific environment (see [flavors.md](docs/flavors.md)):
+
+```
+flutter run --flavor prod -t lib/main_prod.dart --dart-define-from-file=config/prod.json
+```
+
 Check everything:
 
 ```
+dart run melos run check:deps   # dependency rules
 dart run melos run analyze
 dart run melos run test
 ```
+
+The same checks run in CI on every push and pull request ([ci.yml](.github/workflows/ci.yml));
+pull requests only check the packages they affect.
 
 Check or test only one app (plus the packages it uses):
 

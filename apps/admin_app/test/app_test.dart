@@ -1,11 +1,19 @@
+import 'package:app_bootstrap/app_bootstrap.dart';
 import 'package:admin_app/app.dart';
 import 'package:admin_app/brand/admin_colors.dart';
 import 'package:admin_app/di/app_dependencies.dart';
+import 'package:fake_backend/fake_backend.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  Widget app() => AdminApp(deps: AppDependencies(latency: Duration.zero));
+  Widget app() => AdminApp(
+    deps: AppDependencies(FakeBackend(latency: Duration.zero)),
+    devLogin: const DevLogin(
+      email: SeedAccounts.adminEmail,
+      password: SeedAccounts.password,
+    ),
+  );
 
   testWidgets('starts on login with its own brand colour', (tester) async {
     await tester.pumpWidget(app());

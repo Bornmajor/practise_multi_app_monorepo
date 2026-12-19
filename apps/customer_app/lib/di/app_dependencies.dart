@@ -1,7 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:auth/auth.dart';
 import 'package:domain/domain.dart';
-import 'package:fake_backend/fake_backend.dart';
 import 'package:feature_catalog/feature_catalog.dart';
 import 'package:feature_order_tracking/feature_order_tracking.dart';
 
@@ -9,10 +8,11 @@ import 'package:feature_order_tracking/feature_order_tracking.dart';
 /// connected. Features never create their own repositories or ApiClient;
 /// they receive them from here through their constructors.
 class AppDependencies {
-  /// [latency] is the fake network delay; tests pass Duration.zero.
-  factory AppDependencies({
-    Duration latency = const Duration(milliseconds: 300),
-  }) => AppDependencies._(ApiClient(transport: FakeBackend(latency: latency)));
+  /// The entry point picks the [transport]: FakeBackend in dev, a real HTTP
+  /// transport in staging and prod. That is why this file never imports
+  /// fake_backend.
+  AppDependencies(ApiTransport transport)
+    : this._(ApiClient(transport: transport));
 
   AppDependencies._(this.api)
     : auth = AuthRepository(api: api, appRole: Role.customer),

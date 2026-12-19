@@ -1,0 +1,49 @@
+# Dependency rules, checked by tools/check_dependencies.dart
+# Run:  dart run melos run check:deps        (also runs in CI)
+#
+# Every workspace member belongs to the first layer whose `path` it sits under.
+# `may_use` lists the layers its `dependencies` may point to.
+# Rule numbers match docs/architecture.md, section 2.
+
+layers:
+  foundation:
+    path: packages/foundation
+    may_use: [foundation]
+    pure_dart: true            # rule 3
+  data:
+    path: packages/data
+    may_use: [foundation, data]
+    pure_dart: true            # rule 3
+  ui:
+    path: packages/ui
+    may_use: [foundation, ui]  # rule 4: knows nothing about apps or features
+  feature:
+    path: packages/features
+    may_use: [foundation, data, ui]   # rule 2: never another feature
+  shell:
+    path: packages/shell
+    may_use: [foundation, data, ui, feature]
+  backend:
+    path: backend
+    may_use: [foundation, data]
+    pure_dart: true
+  app:
+    path: apps
+    may_use: [foundation, data, ui, feature, shell, backend]   # rule 1: never another app
+
+# Extra layers allowed in `dev_dependencies` only (rule 11: data packages may
+# test against the fake backend).
+dev_may_use:
+  data: [backend]
+  shell: [backend]
+
+# Rule 6: these packages may end up (directly OR through another package)
+# only in the listed apps.
+restricted:
+  feature_admin_dashboard: [admin_app]
+  feature_user_management: [admin_app]
+  feature_catalog: [customer_app]
+  feature_checkout: [customer_app]
+  feature_delivery_jobs: [courier_app]
+  feature_live_location: [courier_app]
+  feature_order_tracking: [customer_app, courier_app]

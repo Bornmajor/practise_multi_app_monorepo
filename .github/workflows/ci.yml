@@ -1,0 +1,59 @@
+# CI: dependency rules on every run; analyze + test only what a change affects.
+#
+# Pull request → only packages changed since the target branch, plus every
+#                package and app that depends on them (--include-dependents).
+# Push         → everything.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, role-based-apps]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so --diff can compare with the target branch
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies (whole workspace)
+        run: flutter pub get
+
+      - name: Dependency rules
+        run: dart run melos run check:deps
+
+      - name: Pick affected packages
+        id: scope
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            FILTER="--diff=origin/${{ github.base_ref }} --include-dependents"
+          else
+            FILTER=""
+          fi
+          OUT=$(dart run melos list $FILTER 2>&1 || true)
+          echo "$OUT"
+          if echo "$OUT" | grep -q "No packages were found"; then
+            echo "any=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "any=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "filter=$FILTER" >> "$GITHUB_OUTPUT"
+
+      - name: Analyze
+        if: steps.scope.outputs.any == 'true'
+        run: dart run melos run analyze ${{ steps.scope.outputs.filter }}
+
+      - name: Test
+        if: steps.scope.outputs.any == 'true'
+        run: dart run melos run test ${{ steps.scope.outputs.filter }}
+
+      - name: Nothing to check
+        if: steps.scope.outputs.any != 'true'
+        run: echo "No Dart package changed (docs or config only). Skipping analyze and test."

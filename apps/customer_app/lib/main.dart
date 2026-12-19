@@ -1,6 +1,5 @@
-import 'package:customer_app/app.dart';
-import 'package:customer_app/di/app_dependencies.dart';
-import 'package:flutter/material.dart';
+import 'package:customer_app/main_dev.dart' as dev;
 
-// Entry point. Phase 5 splits this into main_dev / main_staging / main_prod.
-void main() => runApp(CustomerApp(deps: AppDependencies()));
+// Plain `flutter run` (no -t) starts the dev setup. With flavors, pick the
+// entry point explicitly: lib/main_dev.dart, main_staging.dart, main_prod.dart.
+void main() => dev.main();

@@ -6,6 +6,7 @@ How to build the three apps step by step. Rules and structure are in
 After **every** step, run from the repo root:
 
 ```
+dart run melos run check:deps
 dart run melos run analyze
 dart run melos run test
 ```
@@ -52,6 +53,16 @@ cart yet, so customers can't place new orders from the app.
 
 **Known limitation:** each running app has its own in-memory FakeBackend, so a
 status change in courier_app is not visible in customer_app until Phase 7.
+
+### ✅ Scaling groundwork (done early, from Phases 5 and 6)
+
+| Item | Where |
+|---|---|
+| Dependency checker, run as `check:deps` and in CI | `tools/check_dependencies.dart`, `tools/dependency_rules.yaml` |
+| Shared app start-up (theme, login → home, sign-out, menu, env banner) | `packages/shell/app_bootstrap`; all 3 apps use it |
+| CI: dependency rules + analyze and test only affected packages | `.github/workflows/ci.yml` |
+| dev / staging / prod for **customer_app** (Dart side + Android flavors) | [flavors.md](flavors.md) |
+| `HttpTransport` for real servers | `packages/data/api_client` |
 
 ---
 
@@ -145,6 +156,9 @@ need them, never to the root pubspec.
 
 ## Phase 5: Flavors and per-app identity
 
+> **customer_app is done** on Android (see [flavors.md](flavors.md)). Left: courier_app
+> and admin_app (copy the same steps), iOS schemes for all apps, icons.
+
 1. Split each app's entry point:
    - `main_dev.dart` uses `FakeBackend`.
    - `main_prod.dart` uses a real transport (a stub that says "not configured" is
@@ -159,6 +173,9 @@ need them, never to the root pubspec.
 ---
 
 ## Phase 6: Prove there are no leaks, and add CI
+
+> **Done:** steps 1, 2 and the analyze/test part of step 4. Left: build checks (step 3)
+> and app builds in CI.
 
 1. **`tools/check_dependencies.dart`:** read every pubspec and fail if:
    - a feature depends on another feature
