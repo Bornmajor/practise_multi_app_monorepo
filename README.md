@@ -1,5 +1,9 @@
 # practise_multi_app_monorepo
 
+> **You are on `feature/white-label-apps`.** This branch practises white-label
+> apps. Start with **[docs/white-label.md](docs/white-label.md)**. The rest of
+> this README describes the role-based project it builds on.
+
 A practice project: **one Flutter codebase that builds three separate apps**
 (customer, courier, admin) for a mini delivery platform. Each app ships only
 the code it needs and has its own colours.
