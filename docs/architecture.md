@@ -4,6 +4,12 @@
 architecture**: shared code lives in packages, and each app is a thin shell that
 picks only the packages it needs.
 
+**Kind of multi-app project: role-based apps on one platform.** The three apps
+are for different users of the same business, with different features and one
+shared backend. It is **not** white-label (one app rebranded for many client
+businesses). White-label is practised on its own branch,
+`feature/white-label-apps` (see the README's "Role-based vs white-label").
+
 | App | Users | Brand colour |
 |---|---|---|
 | `customer_app` | People ordering | Orange `#E65100` |
