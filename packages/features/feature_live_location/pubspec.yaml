@@ -1,5 +1,5 @@
 name: feature_live_location
-description: "Shares courier GPS position. The location plugin will be added HERE only."
+description: "Shares courier GPS position. The geolocator plugin lives HERE only, so only courier_app ships it."
 publish_to: none
 resolution: workspace
 
@@ -12,3 +12,4 @@ dependencies:
   flutter:
     sdk: flutter
   design_system:
+  geolocator: ^14.2.0

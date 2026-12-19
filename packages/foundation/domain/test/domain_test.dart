@@ -37,4 +37,10 @@ void main() {
     expect(User.fromJson(user.toJson()), user);
     expect(Product.fromJson(product.toJson()), product);
   });
+
+  test('formatCents uses integer maths', () {
+    expect(formatCents(1250), '12.50');
+    expect(formatCents(5), '0.05');
+    expect(formatCents(-300), '-3.00');
+  });
 }

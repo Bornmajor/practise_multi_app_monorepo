@@ -1,12 +1,17 @@
+import 'package:admin_app/di/app_dependencies.dart';
 import 'package:design_system/design_system.dart';
 import 'package:feature_admin_dashboard/feature_admin_dashboard.dart';
 import 'package:feature_user_management/feature_user_management.dart';
 import 'package:flutter/material.dart';
 
-/// The shell decides which features this app has and how they connect.
-/// (Phase 1+ replaces this with go_router.)
+/// Which features this app has, and how they connect. Features never import
+/// each other – any "go from A to B" is decided here.
+/// (Phase 2 replaces this with go_router.)
 class HomeMenu extends StatelessWidget {
-  const HomeMenu({super.key});
+  const HomeMenu({super.key, required this.deps, required this.onSignOut});
+
+  final AppDependencies deps;
+  final void Function(BuildContext context) onSignOut;
 
   void _open(BuildContext context, Widget screen) => Navigator.of(
     context,
@@ -14,7 +19,16 @@ class HomeMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('admin_app')),
+    appBar: AppBar(
+      title: Text('Hi, ${deps.auth.currentUser?.name ?? ''}'),
+      actions: [
+        IconButton(
+          tooltip: 'Sign out',
+          icon: const Icon(Icons.logout),
+          onPressed: () => onSignOut(context),
+        ),
+      ],
+    ),
     body: ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
@@ -22,13 +36,15 @@ class HomeMenu extends StatelessWidget {
           icon: Icons.insights,
           title: 'Dashboard',
           subtitle: 'Platform statistics',
-          onTap: () => _open(context, const AdminDashboardScreen()),
+          onTap: () =>
+              _open(context, AdminDashboardScreen(repository: deps.dashboard)),
         ),
         AppSectionCard(
           icon: Icons.manage_accounts,
           title: 'User management',
           subtitle: 'Customers, couriers, staff',
-          onTap: () => _open(context, const UserManagementScreen()),
+          onTap: () =>
+              _open(context, UserManagementScreen(repository: deps.users)),
         ),
       ],
     ),

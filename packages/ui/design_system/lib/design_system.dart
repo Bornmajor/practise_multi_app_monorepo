@@ -11,5 +11,6 @@ export 'src/app_theme.dart';
 export 'src/tokens/app_colors.dart';
 export 'src/tokens/app_radius.dart';
 export 'src/tokens/app_spacing.dart';
+export 'src/widgets/app_async_view.dart';
 export 'src/widgets/app_primary_button.dart';
 export 'src/widgets/app_section_card.dart';

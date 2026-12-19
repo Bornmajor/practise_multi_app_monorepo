@@ -12,4 +12,5 @@ dependencies:
   flutter:
     sdk: flutter
   design_system:
-  domain:
+  auth:
+  core:

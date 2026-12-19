@@ -12,3 +12,10 @@ dependencies:
   flutter:
     sdk: flutter
   design_system:
+  api_client:
+  core:
+  domain:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

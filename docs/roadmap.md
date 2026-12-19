@@ -35,8 +35,23 @@ dart run melos run test
 | `auth` | `AuthRepository(api, appRole)` with `signIn` and `signOut` |
 | `backend/fake_backend` | All endpoints with role checks. Endpoints and practice accounts: architecture.md section 4 |
 
-**Not done yet:** no app uses `ApiClient`, `auth` or `FakeBackend`. All feature
-screens are still placeholders.
+### ✅ Light features (all 3 apps wired to the fake backend)
+
+| App | Features working |
+|---|---|
+| customer_app | login, catalog with search, my orders + tracking |
+| courier_app | login, delivery jobs (accept, picked up, delivered), my deliveries (same tracking feature) |
+| admin_app | login, dashboard stats, user management |
+
+Each app has a composition root in `lib/di/app_dependencies.dart`. No state
+management package or router yet: screens use `AppAsyncView` and plain
+`Navigator`. Picking Riverpod/Bloc and go_router is still the first Phase 2 decision.
+
+**Still placeholders:** `feature_checkout` and `feature_live_location`. There's no
+cart yet, so customers can't place new orders from the app.
+
+**Known limitation:** each running app has its own in-memory FakeBackend, so a
+status change in courier_app is not visible in customer_app until Phase 7.
 
 ---
 
@@ -54,7 +69,7 @@ need them, never to the root pubspec.
    - **Done when** the app starts, and nothing besides the app shell imports
      `fake_backend` (rule 11).
 
-2. **Real login in `feature_login`**
+2. ✅ **Real login in `feature_login`** *(done)*
    - Add email and password fields, a loading state, and the error message from
      `Failure.message`.
    - Accept the `AuthRepository` (or a sign-in callback) through the constructor.
@@ -78,7 +93,7 @@ need them, never to the root pubspec.
    - On success, the shell navigates to tracking with the new order id.
    - **Done when** an order is created and its server-calculated total is shown.
 
-5. **Order tracking in `feature_order_tracking`**
+5. ✅ **Order tracking in `feature_order_tracking`** *(done)*
    - `GET /orders/{id}`, plus a "My orders" list from `GET /orders/mine`.
    - Add a refresh (pull-to-refresh, or polling every few seconds).
    - **Done when** the stepper shows the real status.
@@ -99,8 +114,8 @@ need them, never to the root pubspec.
 2. **`feature_delivery_jobs`:** `GET /courier/jobs` and accept with
    `POST /courier/jobs/{id}/accept`. Handle a **409** ("someone else took it").
 3. **Status buttons:** "Picked up" and then "Delivered" (`PATCH /orders/{id}/status`).
-4. **`feature_live_location`:** first native plugin (e.g. `geolocator`).
-   - Add it **only** to this package's pubspec.
+4. **`feature_live_location`:** first native plugin. **`geolocator` is already added** to
+   this package's pubspec (leak-tested: it ships only in courier_app). Still to do:
    - Add the location permission **only** to courier_app's `AndroidManifest.xml`
      and `Info.plist`.
    - **Done when** courier_app shows coordinates, and customer_app's

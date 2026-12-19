@@ -1,6 +1,6 @@
 /// FEATURE · feature_catalog
-/// Public API of this feature: only what is exported here can be used by apps.
-/// Rule: features never import other features – the APP SHELL connects them.
+/// USED BY: customer_app ONLY.
 library;
 
+export 'src/data/catalog_repository.dart';
 export 'src/presentation/catalog_screen.dart';

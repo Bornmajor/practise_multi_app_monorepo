@@ -1,32 +1,70 @@
 import 'package:design_system/design_system.dart';
+import 'package:domain/domain.dart';
+import 'package:feature_admin_dashboard/src/data/dashboard_repository.dart';
+import 'package:feature_admin_dashboard/src/domain/dashboard_stats.dart';
 import 'package:flutter/material.dart';
 
-/// Placeholder – real UI and logic arrive in a later phase.
 class AdminDashboardScreen extends StatelessWidget {
-  const AdminDashboardScreen({super.key, this.onNext});
+  const AdminDashboardScreen({super.key, required this.repository});
 
-  /// Where to go next is decided by the APP SHELL, not by this feature.
-  final VoidCallback? onNext;
+  final DashboardRepository repository;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Admin dashboard')),
-    body: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.insights, size: 64, color: context.appColors.primary),
-          const SizedBox(height: AppSpacing.md),
-          const Text(
-            'Admin-only: platform statistics.',
-            textAlign: TextAlign.center,
-          ),
-          if (onNext != null) ...[
+    appBar: AppBar(title: const Text('Dashboard')),
+    body: AppAsyncView<DashboardStats>(
+      load: repository.fetchStats,
+      builder: (context, stats, reload) => RefreshIndicator(
+        onRefresh: reload,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          children: [
+            Row(
+              children: [
+                _StatCard(label: 'Users', value: '${stats.users}'),
+                _StatCard(label: 'Orders', value: '${stats.orders}'),
+                _StatCard(
+                  label: 'Revenue',
+                  value: formatCents(stats.revenueCents),
+                ),
+              ],
+            ),
             const SizedBox(height: AppSpacing.lg),
-            AppPrimaryButton(label: 'Continue', onPressed: onNext),
+            Text(
+              'Orders by status',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            for (final e in stats.byStatus.entries)
+              ListTile(title: Text(e.key.name), trailing: Text('${e.value}')),
           ],
-        ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: context.appColors.primary,
+              ),
+            ),
+            Text(label),
+          ],
+        ),
       ),
     ),
   );
