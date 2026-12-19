@@ -1,6 +1,6 @@
 # White-label apps (practice track)
 
-> Branch: `feature/white-label-apps`. The main project (`main`) is **role-based
+> Branch: `white-label-apps`. The role-based project (branch `role-based-apps`) is **role-based
 > apps on one platform**: customer / courier / admin, different features, one
 > backend. This branch practises the *other* common multi-app pattern:
 > **white-label**.
@@ -12,7 +12,7 @@ once (for example, a restaurant ordering app) and sells it to many clients.
 Each client gets what looks like *their own* app in the stores, with their name,
 logo, colours, app ID and store listing, but underneath it is the same code.
 
-| | Role-based (`main`) | White-label (this branch) |
+| | Role-based (`role-based-apps`) | White-label (this branch) |
 |---|---|---|
 | Who the apps are for | Different users of **one** business | The **same** kind of user, for **many** businesses |
 | Features | Different per app | Mostly the same; a few switched on/off per client |
@@ -60,12 +60,12 @@ clients/
 
 | Piece | How |
 |---|---|
-| Colours | Read `brand.json` into the existing `AppColors` ThemeExtension. The design system already works this way (`lib/brand/` on `main`). |
+| Colours | Read `brand.json` into the existing `AppColors` ThemeExtension. The design system already works this way (`lib/brand/` on `role-based-apps`). |
 | Name, API URL, tenant, flags | `flutter run --flavor mama_pilau --dart-define-from-file=clients/mama_pilau/config.json` |
 | App ID / store identity | Android `productFlavors` (`com.practise.mamapilau`, `com.practise.coastgrill`); iOS schemes + xcconfig per client |
 | Logo, icons, splash | Per-flavor asset folders (`android/app/src/<flavor>/res`), `flutter_launcher_icons` / `flutter_native_splash` per flavor |
 | Feature on/off per client | Flags in `config.json`, checked by the app shell (e.g. `loyaltyEnabled`). Keep it small: big differences belong in separate packages. |
-| Data separation | Backend scopes everything by `tenantId`; the app never filters other clients' data itself (same rule as role security on `main`) |
+| Data separation | Backend scopes everything by `tenantId`; the app never filters other clients' data itself (same rule as role security on `role-based-apps`) |
 | Environments | Two flavor dimensions: `client` × `env` (e.g. `mamaPilauDev`, `coastGrillProd`) |
 
 ## 4. Practice steps (to build)
@@ -83,7 +83,7 @@ Each step has a **Done when** check, like `roadmap.md`.
    *Done when:* both apps install side by side on one phone with different icons and names.
 5. **iOS schemes.** One scheme + xcconfig per client (bundle ID, display name).
    *Done when:* both build in Xcode with the right identity.
-6. **Leak check.** Like the geolocator experiment on `main`: build release APKs and confirm
+6. **Leak check.** Like the geolocator experiment on `role-based-apps`: build release APKs and confirm
    client A's logo, name and config are **not** inside client B's APK.
    *Done when:* searching each APK finds only its own client's assets and values.
 7. **Add a third client** with config only, no Dart changes.
@@ -96,4 +96,4 @@ Each step has a **Done when** check, like `roadmap.md`.
   the code into `if (client == ...)` spaghetti; store accounts, signing keys and reviews multiply
   per client (often each client publishes under *their own* developer account).
 - **Rule of thumb:** differences in **look and config** → white-label flavors. Differences in
-  **features and users** → separate apps from packages (the role-based approach on `main`).
+  **features and users** → separate apps from packages (the role-based approach on `role-based-apps`).

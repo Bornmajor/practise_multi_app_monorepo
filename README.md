@@ -1,8 +1,9 @@
 # practise_multi_app_monorepo
 
-> **You are on `feature/white-label-apps`.** This branch practises white-label
+> **You are on `white-label-apps`.** This branch practises white-label
 > apps. Start with **[docs/white-label.md](docs/white-label.md)**. The rest of
-> this README describes the role-based project it builds on.
+> this README describes the role-based project it builds on. Overview of both
+> tracks: the `main` branch README.
 
 A practice project: **one Flutter codebase that builds three separate apps**
 (customer, courier, admin) for a mini delivery platform. Each app ships only
@@ -29,11 +30,11 @@ Build order and status: **[docs/roadmap.md](docs/roadmap.md)**.
 | Backend | One shared backend; roles enforced there | One backend with a tenant (client) ID, or one per client |
 | Typical setup | Separate app folders that each pick packages | One app with a flavor / config per client |
 
-White-label is practised separately on the
-**[`feature/white-label-apps`](https://github.com/Bornmajor/practise_multi_app_monorepo/tree/feature/white-label-apps)**
-branch. Its plan and real-world examples are in
-[`docs/white-label.md`](https://github.com/Bornmajor/practise_multi_app_monorepo/blob/feature/white-label-apps/docs/white-label.md)
-on that branch.
+White-label is practised on **this branch**. Its plan and real-world examples
+are in **[docs/white-label.md](docs/white-label.md)**. The role-based project
+lives on the
+[`role-based-apps`](https://github.com/Bornmajor/practise_multi_app_monorepo/tree/role-based-apps)
+branch.
 
 ## Layout
 
