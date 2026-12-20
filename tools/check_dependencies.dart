@@ -1,8 +1,11 @@
 // Checks the dependency rules in tools/dependency_rules.yaml against every
-// workspace member's pubspec and imports. Exits with code 1 on any violation.
+// workspace member's pubspec and imports, and (white-label) that no client
+// value from apps/<app>/clients/<id>/client.json appears in Dart code.
+// Exits with code 1 on any violation.
 //
 // Run from the repo root:  dart run melos run check:deps
 //                     or:  dart run tools/check_dependencies.dart
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:yaml/yaml.dart';
@@ -108,8 +111,30 @@ void main() {
     }
   }
 
+  // White-label: client values live only in apps/<app>/clients/<id>/client.json.
+  // No client id, name or tenant may appear in any Dart code.
+  final clients = _loadClients(errors);
+  for (final m in members.values) {
+    for (final file in _dartFiles(m.path)) {
+      final source = File(file).readAsStringSync().toLowerCase();
+      for (final client in clients) {
+        for (final value in client.values) {
+          if (source.contains(value.toLowerCase())) {
+            errors.add(
+              '$file mentions "$value" from ${client.path}: '
+              'client values belong in client.json only',
+            );
+          }
+        }
+      }
+    }
+  }
+
   if (errors.isEmpty) {
-    stdout.writeln('Dependency rules OK: ${members.length} packages checked.');
+    stdout.writeln(
+      'Dependency rules OK: ${members.length} packages, '
+      '${clients.length} clients checked.',
+    );
     return;
   }
   stderr.writeln('Dependency rule violations (${errors.length}):');
@@ -172,6 +197,49 @@ Set<String> _reachable(String start, Map<String, _Member> members) {
     }
   }
   return seen;
+}
+
+class _Client {
+  _Client(this.path, this.values);
+  final String path;
+
+  /// CLIENT_ID, CLIENT_NAME and TENANT_ID: the values no Dart code may mention.
+  final List<String> values;
+}
+
+/// Every `apps/<app>/clients/<id>/client.json`. Also checks that CLIENT_ID
+/// matches the folder name.
+List<_Client> _loadClients(List<String> errors) {
+  final clients = <_Client>[];
+  final apps = Directory('apps');
+  if (!apps.existsSync()) return clients;
+  for (final app in apps.listSync().whereType<Directory>()) {
+    final dir = Directory('${app.path}/clients');
+    if (!dir.existsSync()) continue;
+    for (final folder in dir.listSync().whereType<Directory>()) {
+      final path = '${folder.path}/client.json'.replaceAll(r'\', '/');
+      final file = File(path);
+      if (!file.existsSync()) {
+        errors.add('$path is missing');
+        continue;
+      }
+      final json = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final id = json['CLIENT_ID'] as String? ?? '';
+      final folderName = folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+      if (id != folderName) {
+        errors.add(
+          '$path: CLIENT_ID "$id" must match its folder "$folderName"',
+        );
+      }
+      clients.add(
+        _Client(path, [
+          for (final key in ['CLIENT_ID', 'CLIENT_NAME', 'TENANT_ID'])
+            if ((json[key] as String? ?? '').isNotEmpty) json[key] as String,
+        ]),
+      );
+    }
+  }
+  return clients;
 }
 
 Iterable<String> _dartFiles(String packagePath) sync* {

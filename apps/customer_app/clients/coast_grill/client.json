@@ -1,0 +1,13 @@
+{
+  "CLIENT_ID": "coast_grill",
+  "CLIENT_NAME": "Coast Grill",
+  "TENANT_ID": "tenant_coast_grill",
+  "CLIENT_FEATURES": "",
+  "BRAND_PRIMARY": "#0B6E8A",
+  "BRAND_ON_PRIMARY": "#FFFFFF",
+  "BRAND_SECONDARY": "#F2A65A",
+  "BRAND_ON_SECONDARY": "#14262E",
+  "BRAND_BACKGROUND": "#F2F8FA",
+  "BRAND_SURFACE": "#FFFFFF",
+  "BRAND_ON_SURFACE": "#14262E"
+}

@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 
 /// The colour contract every app must fill in.
@@ -19,6 +20,28 @@ class AppColors extends ThemeExtension<AppColors> {
     this.warning = const Color(0xFFF9A825),
     this.danger = const Color(0xFFC62828),
   });
+
+  /// Builds a palette from a white-label client's hex colours (`#RRGGBB`).
+  /// The values come from the app's `clients/<client>/client.json`; the design
+  /// system only knows how to read them, never which clients exist.
+  factory AppColors.fromBrand(ClientBrand brand) => AppColors(
+    primary: hexColor(brand.primary),
+    onPrimary: hexColor(brand.onPrimary),
+    secondary: hexColor(brand.secondary),
+    onSecondary: hexColor(brand.onSecondary),
+    background: hexColor(brand.background),
+    surface: hexColor(brand.surface),
+    onSurface: hexColor(brand.onSurface),
+  );
+
+  /// `#E65100` or `E65100` → opaque colour. Throws [FormatException] on bad
+  /// input, so a typo in a client file fails at startup instead of shipping.
+  static Color hexColor(String hex) {
+    final digits = hex.startsWith('#') ? hex.substring(1) : hex;
+    final value = digits.length == 6 ? int.tryParse(digits, radix: 16) : null;
+    if (value == null) throw FormatException('Not a #RRGGBB colour', hex);
+    return Color(0xFF000000 | value);
+  }
 
   final Color primary;
   final Color onPrimary;

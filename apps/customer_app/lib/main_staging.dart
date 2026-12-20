@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 // STAGING entry point: real server over HTTP, URL from config/staging.json.
 // No fake backend, no practice account.
 //
-//   flutter run --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json
+//   flutter run --flavor staging -t lib/main_staging.dart --dart-define-from-file=config/staging.json \
+//     --dart-define-from-file=clients/<client>/client.json
 void main() {
   final environment = AppEnvironment.fromDefines();
   runApp(
     CustomerApp(
       deps: AppDependencies(HttpTransport(baseUrl: environment.apiBaseUrl)),
+      client: ClientConfig.fromDefines(),
       environment: environment,
     ),
   );

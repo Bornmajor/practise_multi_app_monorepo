@@ -6,4 +6,7 @@ resolution: workspace
 environment:
   sdk: ^3.9.0
 
-# dependencies: none – pure Dart, depends on nothing
+# dependencies: none – pure Dart, depends on nothing (tests use package:test)
+
+dev_dependencies:
+  test: ^1.25.0

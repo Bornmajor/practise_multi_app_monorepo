@@ -1,0 +1,13 @@
+{
+  "CLIENT_ID": "mama_pilau",
+  "CLIENT_NAME": "Mama Pilau",
+  "TENANT_ID": "tenant_mama_pilau",
+  "CLIENT_FEATURES": "order_tracking",
+  "BRAND_PRIMARY": "#B23A1E",
+  "BRAND_ON_PRIMARY": "#FFFFFF",
+  "BRAND_SECONDARY": "#E0A526",
+  "BRAND_ON_SECONDARY": "#2B1A0E",
+  "BRAND_BACKGROUND": "#FFF6EC",
+  "BRAND_SURFACE": "#FFFFFF",
+  "BRAND_ON_SURFACE": "#2B1A0E"
+}

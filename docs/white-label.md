@@ -43,39 +43,72 @@ costs branding and configuration, not a new app.
 *(Vendors and their offerings change over time; treat these as illustrations
 of the pattern, not endorsements.)*
 
-## 3. How it works in Flutter (the plan)
+## 3. How it works in Flutter
 
 The idea: **code is shared, brand is data.** Nothing client-specific is
-hard-coded in Dart.
+hard-coded in Dart: no client file in `lib/`, no `main_<client>.dart`, no
+`if (client == ...)`.
+
+### Code organization (steps 1–2 done)
 
 ```
-clients/
-├── mama_pilau/                 a fake client
-│   ├── config.json             name, apiBaseUrl, tenantId, feature flags (public values only)
-│   ├── brand.json              colours (fed into AppColors)
-│   └── assets/                 logo, splash, launcher icons
-└── coast_grill/                another fake client
-    └── ...
+apps/customer_app/
+├── clients/                      one folder per client: DATA ONLY
+│   ├── README.md                 keys and how to add a client
+│   ├── mama_pilau/client.json    name, tenantId, feature flags, colours (public values only)
+│   └── coast_grill/client.json
+├── config/                       dev / staging / prod: WHERE (server URL)
+└── lib/
+    ├── main_dev|staging|prod.dart    one per ENVIRONMENT, never per client
+    ├── app.dart                  title + colours from ClientConfig
+    ├── brand/customer_colors.dart    default look when no client file is given
+    └── navigation/home_menu.dart     hides optional features per client
+packages/foundation/core/         ClientConfig, ClientBrand, ClientFeatures (pure Dart)
+packages/ui/design_system/        AppColors.fromBrand: hex → colours (knows no clients)
+tools/check_dependencies.dart     fails if any client id, name or tenant appears in Dart code
 ```
+
+Why `clients/` sits **inside** the app and not at the repo root: Flutter only
+bundles assets from inside the package that declares them, so client logos
+must live under `apps/customer_app/`. It also shows that only the customer app
+is white-label.
+
+### How a client's values get into a build
+
+Two files per build: the environment says *where*, the client says *who*.
+
+```
+flutter run --flavor dev -t lib/main_dev.dart \
+  --dart-define-from-file=config/dev.json \
+  --dart-define-from-file=clients/mama_pilau/client.json
+```
+
+`ClientConfig.fromDefines()` reads them as **compile-time constants**, so a
+build holds only its own client. Verified: the mama_pilau release APK contains
+"Mama Pilau" and no "Coast Grill" / `coast_grill` / `tenant_coast_grill`.
+(Never load all clients' JSON at runtime: every app would ship every client.)
+
+Without a client file the app runs as the built-in `demo` client.
 
 | Piece | How |
 |---|---|
-| Colours | Read `brand.json` into the existing `AppColors` ThemeExtension. The design system already works this way (`lib/brand/` on `role-based-apps`). |
-| Name, API URL, tenant, flags | `flutter run --flavor mama_pilau --dart-define-from-file=clients/mama_pilau/config.json` |
+| Colours | `BRAND_*` hex values → `AppColors.fromBrand` ✅ |
+| Name, tenant, flags | `CLIENT_NAME`, `TENANT_ID`, `CLIENT_FEATURES` → `ClientConfig` ✅ |
+| Feature on/off per client | `client.has(ClientFeatures.orderTracking)` in the home menu ✅. Hidden is not removed: the backend must refuse it too. Keep flags few: big differences belong in separate packages. |
+| Leak guard | `check:deps` fails if a client value appears in any `.dart` file, or if `CLIENT_ID` ≠ folder name ✅ |
 | App ID / store identity | Android `productFlavors` (`com.practise.mamapilau`, `com.practise.coastgrill`); iOS schemes + xcconfig per client |
-| Logo, icons, splash | Per-flavor asset folders (`android/app/src/<flavor>/res`), `flutter_launcher_icons` / `flutter_native_splash` per flavor |
-| Feature on/off per client | Flags in `config.json`, checked by the app shell (e.g. `loyaltyEnabled`). Keep it small: big differences belong in separate packages. |
-| Data separation | Backend scopes everything by `tenantId`; the app never filters other clients' data itself (same rule as role security on `role-based-apps`) |
+| Logo, icons, splash | `android/app/src/<flavor>/res` for icons; in-app logo via asset `flavors:` in the pubspec (Flutter 3.19+) |
+| Data separation | Backend scopes everything by `tenantId`, taken from the signed-in token; the app never filters other clients' data itself |
 | Environments | Two flavor dimensions: `client` × `env` (e.g. `mamaPilauDev`, `coastGrillProd`) |
 
 ## 4. Practice steps (to build)
 
 Each step has a **Done when** check, like `roadmap.md`.
 
-1. **Pick the app.** Make `customer_app` white-label for two fake restaurants.
-   *Done when:* `clients/mama_pilau` and `clients/coast_grill` exist with `config.json` + `brand.json`.
-2. **Brand from data.** Load colours and app name from config instead of `lib/brand/`.
-   *Done when:* running with each config shows different colours and title.
+1. ✅ **Pick the app.** Make `customer_app` white-label for two fake restaurants.
+   *Done when:* `clients/mama_pilau` and `clients/coast_grill` exist with a `client.json`.
+2. ✅ **Brand from data.** Load colours and app name from the client file instead of `lib/brand/`.
+   *Done when:* running with each client file shows different colours and title.
 3. **Tenant in the backend.** Give `fake_backend` products per `tenantId`; the
    API client sends the tenant with each request.
    *Done when:* each client sees only its own menu; a test proves client A cannot read client B's products.

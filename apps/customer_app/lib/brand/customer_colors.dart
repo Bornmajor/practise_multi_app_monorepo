@@ -1,8 +1,10 @@
 import 'package:design_system/design_system.dart';
 import 'package:flutter/material.dart';
 
-/// This app's palette. It lives in the APP (not in design_system), so the
-/// design system stays brand-neutral and other apps never ship these values.
+/// The default look, used when a build has no client file (the `demo` client).
+/// Real clients bring their own colours in `clients/<client>/client.json`.
+/// It lives in the APP (not in design_system), so the design system stays
+/// brand-neutral.
 /// Warm orange – appetite / food delivery feel.
 const customerColors = AppColors(
   primary: Color(0xFFE65100),
