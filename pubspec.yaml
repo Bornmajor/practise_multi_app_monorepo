@@ -19,6 +19,8 @@ workspace:
   - packages/data/auth
   # ui layer
   - packages/ui/design_system
+  # shell layer (shared app start-up: theme, login → home, environment)
+  - packages/shell/app_bootstrap
   # features (vertical slices)
   - packages/features/feature_login
   - packages/features/feature_order_tracking
@@ -38,6 +40,7 @@ workspace:
 dev_dependencies:
   flutter_lints: ^6.0.0
   melos: ^7.0.0
+  yaml: ^3.1.0 # used by tools/check_dependencies.dart
 
 # Melos reads its config from here (Melos 7 works on top of pub workspaces).
 # Run with:  dart run melos <command>     e.g.  dart run melos run analyze
@@ -57,6 +60,9 @@ melos:
     test:flutter:
       description: Tests in Flutter packages and apps – uses `flutter test`.
       run: dart run melos exec -c 1 --dir-exists=test --depends-on=flutter -- flutter test --no-pub
+    check:deps:
+      description: Check the dependency rules in tools/dependency_rules.yaml.
+      run: dart run tools/check_dependencies.dart
     format:
       description: Format all Dart code in the repo.
       run: dart format .

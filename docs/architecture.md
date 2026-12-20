@@ -29,6 +29,8 @@ practise_multi_app_monorepo/
 ├── pubspec.yaml               workspace member list + Melos scripts (no app code)
 ├── analysis_options.yaml      one lint setup, inherited by every member
 ├── docs/                      this documentation
+├── tools/                     check_dependencies.dart + dependency_rules.yaml
+├── .github/workflows/ci.yml   CI: dependency rules, affected-only analyze + test
 ├── apps/                      THIN SHELLS — what gets built and shipped
 │   ├── customer_app/
 │   ├── courier_app/
@@ -44,6 +46,8 @@ practise_multi_app_monorepo/
     │   └── auth/              sign-in, session, current role
     ├── ui/
     │   └── design_system/     theme, tokens, shared widgets
+    ├── shell/
+    │   └── app_bootstrap/     shared app start-up: theme, login → home, sign-out, menu, env banner
     └── features/              vertical slices of the product
         ├── feature_login/
         ├── feature_order_tracking/
@@ -59,7 +63,8 @@ practise_multi_app_monorepo/
 
 | Layer | Folder | Contains | Flutter allowed? |
 |---|---|---|---|
-| Apps | `apps/` | Entry point, theme choice, navigation, wiring, platform config | Yes |
+| Apps | `apps/` | Entry points, colours, which features, wiring, platform config | Yes |
+| Shell | `packages/shell/` | What every app does the same way at start-up (`app_bootstrap`) | Yes |
 | Features | `packages/features/` | One product capability each: screens + its own data/domain | Yes |
 | UI | `packages/ui/` | Design system | Yes |
 | Data | `packages/data/` | Backend access, auth | No |
@@ -86,11 +91,18 @@ If it is needed by only one, keep it inside that feature.
 
 ```
 apps/customer_app/lib/
-├── main.dart                   entry point (becomes main_dev / main_prod in Phase 5)
-├── app.dart                    MaterialApp + AppTheme.build(customerColors)
+├── main.dart                   plain `flutter run` → dev
+├── main_dev.dart               FakeBackend + practice account (only file importing fake_backend)
+├── main_staging.dart           real server (HttpTransport)
+├── main_prod.dart              real server (HttpTransport)
+├── app.dart                    AppShell(title, colours, auth, home)  ← from app_bootstrap
 ├── brand/customer_colors.dart  this app's palette
-└── navigation/home_menu.dart   which features exist + how they connect
+├── di/app_dependencies.dart    composition root: repositories, given a transport
+└── navigation/home_menu.dart   FeatureMenu entries: which features + how they connect
 ```
+
+Courier and admin have the same files except the `main_<env>.dart` ones
+(environments are only set up in customer_app so far; see [flavors.md](flavors.md)).
 
 A shell should contain **wiring, not business logic**. If you find yourself
 writing logic in an app, it probably belongs in a feature package.
@@ -107,7 +119,10 @@ Dependencies only point **down**. Nothing may depend on a layer above it.
 
 ```mermaid
 graph TD
-    Apps["apps/*"] --> Features["features/*"]
+    Apps["apps/*"] --> Shell["shell/app_bootstrap"]
+    Shell --> Login["feature_login"]
+    Shell --> UI
+    Apps --> Features["features/*"]
     Apps --> UI["ui/design_system"]
     Apps --> Domain
     Apps -. "dev only" .-> Backend["backend/fake_backend"]
@@ -136,8 +151,9 @@ graph TD
 | 8 | **Import a package only through its public file** (`package:feature_x/feature_x.dart`), never `.../src/...`. | `src/` is private and free to change. |
 | 9 | **Every import must be declared in that package's own `pubspec.yaml`.** | In a workspace everything resolves together, so an undeclared import can *seem* to work. The `depend_on_referenced_packages` lint is raised to an **error** in the root `analysis_options.yaml`, so it fails analysis. |
 | 10 | **No secrets in any package or app.** Apps get only public config (base URL, public keys). | Anything shipped in an app can be extracted from it. |
-| 11 | **Only apps may depend on `backend/*`**, to plug the fake backend in as their transport. Features never do; they only know `ApiClient`. `data/*` packages may use it in `dev_dependencies` for tests only. | Swapping the fake for a real server must not touch a single feature. |
+| 11 | **Only apps may depend on `backend/*`**, to plug the fake backend in as their transport. Features never do; they only know `ApiClient`. `data/*` and `shell/*` packages may use it in `dev_dependencies` for tests only. | Swapping the fake for a real server must not touch a single feature. |
 | 12 | **Security rules live in the backend, never only in an app.** Apps may *also* check (e.g. `auth` refuses a courier account in the customer app) for a clear message, but the backend must refuse anyway. | Anyone can call the API directly, skipping the apps. |
+| 13 | **`shell/*` is used only by apps**, and may use features every app shares (today: `feature_login`). | Keeps start-up code in one place without letting features depend on each other. |
 
 ### Who uses what (current state)
 
@@ -146,13 +162,14 @@ package are marked *(via …)*.
 
 | Package | Depends on | customer | courier | admin |
 |---|---|:-:|:-:|:-:|
-| core | — | *(via others)* | *(via others)* | *(via others)* |
+| core | — | ✅ | ✅ | ✅ |
 | domain | — | ✅ | ✅ | ✅ |
 | api_client | core | ✅ | ✅ | ✅ |
 | auth | core, domain, api_client | ✅ | ✅ | ✅ |
-| fake_backend *(backend/)* | api_client, domain | ✅ dev stand-in | ✅ dev stand-in | ✅ dev stand-in |
+| fake_backend *(backend/)* | api_client, domain | ✅ dev only (`main_dev.dart`) | ✅ dev stand-in | ✅ dev stand-in |
 | design_system | core | ✅ | ✅ | ✅ |
-| feature_login | design_system, auth, core | ✅ | ✅ | ✅ |
+| app_bootstrap *(shell/)* | design_system, auth, core, feature_login | ✅ | ✅ | ✅ |
+| feature_login | design_system, auth, core | *(via app_bootstrap)* | *(via app_bootstrap)* | *(via app_bootstrap)* |
 | feature_order_tracking | design_system, api_client, core, domain | ✅ | ✅ | ❌ |
 | feature_catalog | design_system, api_client, core, domain | ✅ | ❌ | ❌ |
 | feature_checkout *(placeholder)* | design_system | ✅ | ❌ | ❌ |
@@ -165,7 +182,7 @@ package are marked *(via …)*.
 
 | Pattern | Where to look |
 |---|---|
-| Shared by **all** apps | `feature_login`: the shell passes an `AuthRepository` set up for its role. No data/ or domain/ code of its own (empty layers are fine). |
+| Shared by **all** apps | `feature_login`, used through `app_bootstrap`, which passes an `AuthRepository` set up for its role. No data/ or domain/ code of its own (empty layers are fine). |
 | Shared by **two** apps | `feature_order_tracking`: identical code in customer and courier. The backend returns different orders per role, and the shell sets the title ("My orders" vs "My deliveries"). |
 | **Unique** to one app | `feature_catalog` (customer), `feature_delivery_jobs` (courier), `feature_admin_dashboard` and `feature_user_management` (admin) |
 | A model only one feature needs stays in that feature | `DashboardStats` in `feature_admin_dashboard/lib/src/domain/` |
@@ -184,11 +201,20 @@ test/                  unit tests for the domain/ logic
 
 ### How the rules are enforced
 
-| Today | Later (Phase 6) |
+| How | What it catches |
 |---|---|
-| Each app's pubspec gate + comments listing forbidden packages | A `tools/check_dependencies.dart` script that fails on any broken rule |
-| Lints: `depend_on_referenced_packages` (set to error), `always_use_package_imports` | CI runs the check on every change |
-| Code review | Build-output checks proving nothing leaked (see section 6) |
+| **`tools/check_dependencies.dart`** (rules in `tools/dependency_rules.yaml`), run with `dart run melos run check:deps` and in CI | Wrong layer direction (rules 1, 2, 4, 11, 13), Flutter in pure-Dart layers (3), app-only features reaching other apps even indirectly (6), `src/` imports across packages (8) |
+| Lints: `depend_on_referenced_packages` (error), `always_use_package_imports` | Undeclared imports (9) |
+| Each app's pubspec gate + comments listing forbidden packages | Makes the intent visible when editing |
+| Build-output checks (section 6) | Proof that nothing leaked into the final app |
+| Code review | Rules 7, 10, 12, which a script can't fully judge |
+
+Example failure (a feature depending on another feature):
+
+```
+Dependency rule violations (1):
+  - feature_catalog (feature) depends on feature_checkout (feature): feature may only use foundation, data, ui
+```
 
 Check what each app actually pulls in at any time:
 
@@ -308,17 +334,88 @@ It is a **root-only dev dependency**, so it never ends up in any app build.
 
 | Command | What it does |
 |---|---|
-| `dart run melos run analyze` | `flutter analyze` in all 17 members |
+| `dart run melos run analyze` | `flutter analyze` in all 18 members |
 | `dart run melos run test` | Runs both test scripts below |
 | `dart run melos run test:dart` | `dart test` in pure-Dart packages (domain, api_client, auth, fake_backend) |
 | `dart run melos run test:flutter` | `flutter test` in Flutter packages and apps |
+| `dart run melos run check:deps` | Checks the dependency rules (section 2) |
 | `dart run melos run format` | Formats all Dart code |
 | `dart run melos list --long` | Lists every member and its path |
 | `dart run melos list --graph` | Shows what each package depends on |
 
+### Testing and building only some apps
+
+Melos filters work because Melos reads every member's pubspec and builds a
+dependency graph. "An app" usually means **the app plus every package it uses**,
+so add `--include-dependencies`.
+
+| Goal | From the repo root (Melos) |
+|---|---|
+| Analyze one app | `dart run melos run analyze --scope=admin_app` |
+| Test one app and all its packages | `dart run melos run test --scope=customer_app --include-dependencies` |
+| Two apps out of three | `dart run melos run test --scope=customer_app --scope=courier_app --include-dependencies` |
+| Everything except one app | `dart run melos run analyze --ignore=admin_app` |
+| What does a shared package affect? | `dart run melos list --scope=feature_order_tracking --include-dependents` |
+| Only what changed since main (CI) | `dart run melos run test --diff=origin/main --include-dependents` |
+
+Inside one app's folder (checks only that folder, not its packages):
+
+```
+cd apps/customer_app
+flutter analyze
+flutter test
+flutter run
+```
+
+**Building** is always per app, run inside the app's folder:
+
+```
+cd apps/courier_app
+flutter build apk --release        # Android
+flutter build ipa --release        # iOS (macOS + Xcode)
+flutter build apk --analyze-size   # what takes up space
+```
+
+**In CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)): every run checks
+the dependency rules. Pull requests then analyze and test only packages changed
+since the target branch plus everything that depends on them
+(`--diff=origin/<target> --include-dependents`); a docs-only change skips both.
+Pushes to `main` and `role-based-apps` check everything. App builds are not in
+CI yet; when added, use a matrix with one job per app × flavor.
+
 ---
 
 ## 6. Keeping apps separate (no logic or data leaks)
+
+### What makes app A different from B and C
+
+Three things decide what ends up in an app's build:
+
+| Layer | Decides | Effect |
+|---|---|---|
+| **App's `pubspec.yaml`** (the gate) | What is **allowed** in | Packages that are not listed cannot be imported, and their native plugins are not added |
+| **Imports from `main.dart`** | What is **used** | Only code reachable from the entry point is compiled. Tree shaking removes the rest. |
+| **Native project** (`android/`, `ios/`) | The app's **identity** | Own app ID, name, icon, permissions and signing |
+
+What `flutter build apk` does in, say, `apps/customer_app`:
+
+1. Follows **only this app's** dependencies from its pubspec. The workspace has one lock file, but the build starts here.
+2. Finds native plugins in that dependency tree only, and writes `GeneratedPluginRegistrant`.
+3. Gradle compiles only those plugins and merges only their manifest permissions.
+4. Compiles Dart starting from `lib/main.dart`. Packages that are never imported are never compiled.
+5. Tree shaking (release build) removes unused classes, even in packages that are used.
+6. Bundles only the assets declared by the app and its packages, then packages and signs the APK with the app's own ID.
+
+This was checked with release APKs: geolocator appears only in courier,
+`CatalogScreen` only in customer, and `UserManagementScreen` only in admin.
+
+**The fake backend:** tree shaking cannot remove code that is used, so the fix is
+to import `fake_backend` only from the dev entry point. **Done for customer_app:**
+its prod release APK contains no `FakeBackend` and no practice accounts, while
+the dev APK does (see [flavors.md](flavors.md#verified-customer_app-release-apks-arm64)).
+courier_app and admin_app still import it from `main.dart` until they get flavors.
+
+### How each leak type is prevented
 
 | Leak type | Prevention |
 |---|---|
@@ -330,7 +427,7 @@ It is a **root-only dev dependency**, so it never ends up in any app build.
 | Config / secrets | Per-app public config only (rule 10) |
 | Data | The backend enforces roles (rule 12). A customer token calling an admin endpoint gets a 403, and this is tested in `backend/fake_backend/test`. Keeping admin code out of public apps is a second layer, not the main protection. |
 
-**Planned verification (Phase 6):**
+**Verification (repeat in Phase 6, after flavors):**
 - Build each app with `flutter build apk --analyze-size`.
 - Confirm the customer app has no location plugin in `GeneratedPluginRegistrant`.
 - Confirm the customer app has no background-location permission in its merged manifest.
@@ -347,7 +444,8 @@ It is a **root-only dev dependency**, so it never ends up in any app build.
 3. Depend only on lower layers (section 2). Never on another feature.
 4. List it in the pubspec of each app that should have it, then wire it up in that
    app's navigation.
-5. Run `flutter pub get` at the root, then `dart run melos run analyze`.
+5. If only certain apps may have it, add it under `restricted:` in `tools/dependency_rules.yaml`.
+6. Run `flutter pub get` at the root, then `dart run melos run check:deps` and `dart run melos run analyze`.
 
 ### A new app
 1. From `apps/`: `flutter create --platforms=android,ios --org com.practise --project-name x_app x_app`.
@@ -358,9 +456,11 @@ It is a **root-only dev dependency**, so it never ends up in any app build.
      its own identity, so they install side by side on one phone.
    - All three existing apps were created exactly this way.
 2. Delete the generated `pubspec.lock` and `analysis_options.yaml` (the workspace root owns both).
-3. Add `resolution: workspace` to its pubspec, plus only the packages it needs.
-4. Add `lib/brand/x_colors.dart` and pass it to `AppTheme.build`.
+3. Add `resolution: workspace` to its pubspec, plus `app_bootstrap` and only the packages it needs.
+4. Add `lib/brand/x_colors.dart`, then copy `app.dart`, `di/app_dependencies.dart` and
+   `navigation/home_menu.dart` from an existing app: `AppShell` and `FeatureMenu` do the rest.
 5. Add `apps/x_app` to the root `workspace:` list and run `flutter pub get` at the root.
+6. For dev / staging / prod, follow [flavors.md](flavors.md).
 
 ### A new package
 Packages are written by hand: a package is just a folder with a `pubspec.yaml` and a
@@ -369,7 +469,68 @@ generates extra files we would delete.)
 
 ---
 
-## 8. Where this architecture comes from
+## 8. Scalability and limits
+
+**In short:** the code scales well. The limit is not a number of apps. It is
+reached when apps stop sharing enough code, or teams stop moving together.
+
+### Code growth
+
+What keeps it readable: every feature has the same shape and features never
+depend on each other, layers stay flat however many apps there are, and app
+shells stay thin.
+
+What breaks first, and the fix:
+
+| Problem | Starts to hurt | Fix |
+|---|---|---|
+| App shells duplicated (`app.dart`, login page, home menu) | ~4+ apps | Shared `app_bootstrap` package (done) |
+| Dependency rules checked only by people | ~2+ developers / ~20+ packages | Dependency checker in CI (done) |
+| `domain` collects every model | ~15–20+ models | Split by area: `orders_domain`, `users_domain`, … |
+| `design_system` fills with one-off widgets | Gradually | Only add a widget once 2+ features use it |
+| Boilerplate for each new package | Every package | A template generator (e.g. `mason`) |
+| `app_dependencies.dart` grows with features | ~10+ features per app | Each feature exposes one setup function |
+
+### How far it grows
+
+There is no official cut-off. These are rough guidelines for Flutter + pub
+workspace + Melos:
+
+| Size | Status |
+|---|---|
+| 2–5 apps, up to ~50 packages, 1–2 teams | Ideal (this repo: 3 apps, 17 members) |
+| 5–15 apps, ~50–150 packages, a few teams | Works with: dependency checker, affected-only CI (`--diff`), shared bootstrap, `CODEOWNERS`, templates |
+| 15+ apps or many independent teams | Reconsider: split into smaller monorepos by business area, or adopt heavier build tooling (e.g. Bazel) |
+
+### Signs it is no longer the right fit
+
+Watch for these whatever the app count:
+
+1. Apps share little code (less than roughly a quarter).
+2. Teams need different versions of a package or of the Flutter SDK.
+3. Apps have different owners or release rhythms (a partner builds one, or one is sold off).
+4. Some people must not see some apps' code. GitHub cannot hide part of a repo, and `CODEOWNERS` controls who reviews, not who reads.
+5. CI is too slow even with affected-only runs.
+6. Apps move to different technologies (e.g. native Swift/Kotlin).
+
+### Limitations
+
+- **One Flutter SDK and one version of each dependency** for all apps (one `pubspec.lock`). This is the biggest Flutter-specific limit.
+- **Large blast radius.** A breaking change in a shared package breaks every app using it. The upside: you find out in the same PR.
+- **Melos is not a build system.** It runs commands across packages, with no build cache or remote builds.
+- **IDE and analyzer load** grow with the number of packages.
+- **Native setup is not shared.** Each app has its own `android/` and `ios/` folders, multiplied by flavors.
+- **It relies on discipline.** The structure stays clean only if the rules are followed, so automate them.
+
+**Before adding a 4th app:**
+1. ~~The dependency checker.~~ Done (`tools/check_dependencies.dart`).
+2. ~~`app_bootstrap`.~~ Done (`packages/shell/app_bootstrap`).
+3. ~~Affected-only CI.~~ Done (`.github/workflows/ci.yml`).
+4. Later, split `domain` once it grows.
+
+---
+
+## 9. Where this architecture comes from
 
 This is not copied from one source. It combines well-established patterns:
 
@@ -390,7 +551,7 @@ This is not copied from one source. It combines well-established patterns:
 
 ---
 
-## 9. Roadmap
+## 10. Roadmap
 
 Step-by-step tasks, "done when" checks and current status:
 **[roadmap.md](roadmap.md)**. Summary:

@@ -1,0 +1,187 @@
+// Checks the dependency rules in tools/dependency_rules.yaml against every
+// workspace member's pubspec and imports. Exits with code 1 on any violation.
+//
+// Run from the repo root:  dart run melos run check:deps
+//                     or:  dart run tools/check_dependencies.dart
+import 'dart:io';
+
+import 'package:yaml/yaml.dart';
+
+void main() {
+  final rootPubspec = _loadYaml('pubspec.yaml');
+  final rules = _loadYaml('tools/dependency_rules.yaml');
+
+  final layers = <_Layer>[
+    for (final entry in (rules['layers'] as YamlMap).entries)
+      _Layer(
+        name: entry.key as String,
+        path: (entry.value as YamlMap)['path'] as String,
+        mayUse: _strings((entry.value as YamlMap)['may_use']),
+        pureDart: (entry.value as YamlMap)['pure_dart'] == true,
+      ),
+  ];
+  final devMayUse = <String, Set<String>>{
+    for (final e in ((rules['dev_may_use'] as YamlMap?) ?? YamlMap()).entries)
+      e.key as String: _strings(e.value),
+  };
+  final restricted = <String, Set<String>>{
+    for (final e in ((rules['restricted'] as YamlMap?) ?? YamlMap()).entries)
+      e.key as String: _strings(e.value),
+  };
+
+  final errors = <String>[];
+
+  // Load every workspace member.
+  final members = <String, _Member>{};
+  for (final path in _strings(rootPubspec['workspace'])) {
+    final pubspec = _loadYaml('$path/pubspec.yaml');
+    final name = pubspec['name'] as String;
+    final layer = layers
+        .where((l) => path.startsWith('${l.path}/'))
+        .firstOrNull;
+    if (layer == null) {
+      errors.add(
+        '$name ($path) is not inside any layer path in dependency_rules.yaml',
+      );
+      continue;
+    }
+    members[name] = _Member(
+      name: name,
+      path: path,
+      layer: layer,
+      deps: _keys(pubspec['dependencies']),
+      devDeps: _keys(pubspec['dev_dependencies']),
+    );
+  }
+
+  for (final m in members.values) {
+    // Layer direction (rules 1, 2, 4, 11).
+    for (final dep in m.deps.where(members.containsKey)) {
+      final target = members[dep]!.layer;
+      if (!m.layer.mayUse.contains(target.name)) {
+        errors.add(
+          '${m.name} (${m.layer.name}) depends on $dep (${target.name}): '
+          '${m.layer.name} may only use ${m.layer.mayUse.join(', ')}',
+        );
+      }
+    }
+    for (final dep in m.devDeps.where(members.containsKey)) {
+      final target = members[dep]!.layer;
+      final allowed = {...m.layer.mayUse, ...?devMayUse[m.layer.name]};
+      if (!allowed.contains(target.name)) {
+        errors.add(
+          '${m.name} (${m.layer.name}) has dev dependency $dep (${target.name}), which is not allowed',
+        );
+      }
+    }
+
+    // Rule 3: pure Dart layers must not use Flutter.
+    if (m.layer.pureDart && m.deps.contains('flutter')) {
+      errors.add(
+        '${m.name} (${m.layer.name}) must be pure Dart but depends on flutter',
+      );
+    }
+
+    // Rule 8: import other workspace packages only through their public file.
+    for (final file in _dartFiles(m.path)) {
+      final source = File(file).readAsStringSync();
+      for (final match in _srcImport.allMatches(source)) {
+        final pkg = match.group(1)!;
+        if (pkg != m.name && members.containsKey(pkg)) {
+          errors.add(
+            '$file imports package:$pkg/src/... (use package:$pkg/$pkg.dart)',
+          );
+        }
+      }
+    }
+  }
+
+  // Rule 6: restricted packages, followed through every app's dependency tree.
+  for (final app in members.values.where((m) => m.layer.name == 'app')) {
+    final reachable = _reachable(app.name, members);
+    for (final entry in restricted.entries) {
+      if (reachable.contains(entry.key) && !entry.value.contains(app.name)) {
+        errors.add(
+          '${app.name} includes ${entry.key}, which is only allowed in ${entry.value.join(', ')}',
+        );
+      }
+    }
+  }
+
+  if (errors.isEmpty) {
+    stdout.writeln('Dependency rules OK: ${members.length} packages checked.');
+    return;
+  }
+  stderr.writeln('Dependency rule violations (${errors.length}):');
+  for (final e in errors) {
+    stderr.writeln('  - $e');
+  }
+  exitCode = 1;
+}
+
+final _srcImport = RegExp(r'''import\s+['"]package:([a-z0-9_]+)/src/''');
+
+class _Layer {
+  _Layer({
+    required this.name,
+    required this.path,
+    required this.mayUse,
+    required this.pureDart,
+  });
+  final String name;
+  final String path;
+  final Set<String> mayUse;
+  final bool pureDart;
+}
+
+class _Member {
+  _Member({
+    required this.name,
+    required this.path,
+    required this.layer,
+    required this.deps,
+    required this.devDeps,
+  });
+  final String name;
+  final String path;
+  final _Layer layer;
+  final Set<String> deps;
+  final Set<String> devDeps;
+}
+
+YamlMap _loadYaml(String path) =>
+    loadYaml(File(path).readAsStringSync()) as YamlMap;
+
+Set<String> _strings(Object? list) => {
+  for (final v in (list as YamlList?) ?? YamlList()) v as String,
+};
+
+Set<String> _keys(Object? map) => {
+  for (final k in ((map as YamlMap?) ?? YamlMap()).keys) k as String,
+};
+
+/// Every workspace package reachable from [start] through `dependencies`.
+Set<String> _reachable(String start, Map<String, _Member> members) {
+  final seen = <String>{};
+  final queue = [start];
+  while (queue.isNotEmpty) {
+    for (final dep in members[queue.removeLast()]!.deps.where(
+      members.containsKey,
+    )) {
+      if (seen.add(dep)) queue.add(dep);
+    }
+  }
+  return seen;
+}
+
+Iterable<String> _dartFiles(String packagePath) sync* {
+  for (final folder in ['lib', 'test', 'bin']) {
+    final dir = Directory('$packagePath/$folder');
+    if (!dir.existsSync()) continue;
+    for (final entity in dir.listSync(recursive: true)) {
+      if (entity is File && entity.path.endsWith('.dart')) {
+        yield entity.path.replaceAll(r'\', '/');
+      }
+    }
+  }
+}

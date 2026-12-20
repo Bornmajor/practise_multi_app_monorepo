@@ -17,8 +17,10 @@ This is **not** white-label (see [Role-based vs white-label](#role-based-vs-whit
 
 Full details: **[docs/architecture.md](docs/architecture.md)**
 (code organization, dependency rules, design system, backend and test accounts,
-Melos, keeping apps separate, references).
+Melos, keeping apps separate, scalability and limits, references).
 Build order and status: **[docs/roadmap.md](docs/roadmap.md)**.
+dev / staging / prod (set up in customer_app): **[docs/flavors.md](docs/flavors.md)**.
+Explaining this project in an interview: **[docs/interview-notes.md](docs/interview-notes.md)**.
 
 ## Role-based vs white-label
 
@@ -40,7 +42,7 @@ branch.
 
 ```
 apps/        customer_app · courier_app · admin_app       (thin shells)
-packages/    foundation/ · data/ · ui/ · features/        (shared + feature code)
+packages/    foundation/ · data/ · ui/ · shell/ · features/ (shared + feature code)
 backend/     fake_backend                                 (in-memory server, enforces roles)
 ```
 
@@ -52,19 +54,38 @@ Install dependencies once, from the repo root (this covers every app and package
 flutter pub get
 ```
 
-Run one app:
+Run one app (customer_app starts its dev flavor):
 
 ```
 cd apps/customer_app
 flutter run
 ```
 
+customer_app in a specific environment (see [flavors.md](docs/flavors.md)):
+
+```
+flutter run --flavor prod -t lib/main_prod.dart --dart-define-from-file=config/prod.json
+```
+
 Check everything:
 
 ```
+dart run melos run check:deps   # dependency rules
 dart run melos run analyze
 dart run melos run test
 ```
+
+The same checks run in CI on every push and pull request ([ci.yml](.github/workflows/ci.yml));
+pull requests only check the packages they affect.
+
+Check or test only one app (plus the packages it uses):
+
+```
+dart run melos run test --scope=customer_app --include-dependencies
+```
+
+More commands (two apps, CI, building): [architecture.md › Testing and building only some apps](docs/architecture.md#testing-and-building-only-some-apps).
+Why app A's build differs from B and C: [architecture.md › What makes app A different](docs/architecture.md#what-makes-app-a-different-from-b-and-c).
 
 ## Requirements
 

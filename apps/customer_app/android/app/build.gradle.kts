@@ -29,6 +29,29 @@ android {
         versionName = flutter.versionName
     }
 
+    // dev / staging / prod. Each gets its own app ID and name, so all three
+    // can be installed side by side. Dart code is picked with -t lib/main_<flavor>.dart.
+    buildFeatures {
+        resValues = true // needed for resValue("string", "app_name", ...) below
+    }
+    flavorDimensions += "env"
+    productFlavors {
+        create("dev") {
+            dimension = "env"
+            applicationIdSuffix = ".dev"
+            resValue("string", "app_name", "Customer DEV")
+        }
+        create("staging") {
+            dimension = "env"
+            applicationIdSuffix = ".stg"
+            resValue("string", "app_name", "Customer STG")
+        }
+        create("prod") {
+            dimension = "env"
+            resValue("string", "app_name", "Customer")
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

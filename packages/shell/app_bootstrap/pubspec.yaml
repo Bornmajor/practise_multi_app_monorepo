@@ -1,0 +1,26 @@
+name: app_bootstrap
+description: "Shared app start-up: theme, login to home flow, sign-out, home menu, environment banner."
+publish_to: none
+resolution: workspace
+
+# USED BY: customer_app, courier_app, admin_app
+# SHELL layer: sits between features and apps. Only apps may depend on it.
+# It may use feature_login because EVERY app signs in the same way.
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  auth:
+  core:
+  design_system:
+  feature_login:
+
+dev_dependencies:
+  api_client:
+  domain:
+  fake_backend:
+  flutter_test:
+    sdk: flutter
