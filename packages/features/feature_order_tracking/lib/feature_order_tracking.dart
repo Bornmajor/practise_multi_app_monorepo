@@ -1,5 +1,5 @@
 /// FEATURE · feature_order_tracking
-/// USED BY: customer_app AND courier_app (not admin_app).
+/// USED BY: order_app.
 ///
 /// Same code in both apps – the BACKEND returns different orders depending on
 /// who is signed in (customer → own orders, courier → assigned orders).

@@ -3,7 +3,7 @@ description: "Pay for an order."
 publish_to: none
 resolution: workspace
 
-# USED BY: customer_app ONLY
+# USED BY: order_app
 
 environment:
   sdk: ^3.9.0

@@ -1,5 +1,5 @@
 /// FEATURE · feature_catalog
-/// USED BY: customer_app ONLY.
+/// USED BY: order_app
 library;
 
 export 'src/data/catalog_repository.dart';

@@ -3,7 +3,7 @@ description: "Shows where an order is."
 publish_to: none
 resolution: workspace
 
-# USED BY: customer_app, courier_app
+# USED BY: order_app
 
 environment:
   sdk: ^3.9.0

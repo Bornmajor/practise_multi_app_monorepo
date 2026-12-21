@@ -3,7 +3,7 @@
 #
 # Every workspace member belongs to the first layer whose `path` it sits under.
 # `may_use` lists the layers its `dependencies` may point to.
-# Rule numbers match docs/architecture.md, section 2.
+# Layers: foundation → data → ui → feature → shell → app (see docs/white-label.md).
 
 layers:
   foundation:
@@ -29,7 +29,7 @@ layers:
     pure_dart: true
   app:
     path: apps
-    may_use: [foundation, data, ui, feature, shell, backend]   # rule 1: never another app
+    may_use: [foundation, data, ui, feature, shell, backend]   # apps never depend on each other
 
 # Extra layers allowed in `dev_dependencies` only (rule 11: data packages may
 # test against the fake backend).
@@ -37,13 +37,6 @@ dev_may_use:
   data: [backend]
   shell: [backend]
 
-# Rule 6: these packages may end up (directly OR through another package)
-# only in the listed apps.
-restricted:
-  feature_admin_dashboard: [admin_app]
-  feature_user_management: [admin_app]
-  feature_catalog: [customer_app]
-  feature_checkout: [customer_app]
-  feature_delivery_jobs: [courier_app]
-  feature_live_location: [courier_app]
-  feature_order_tracking: [customer_app, courier_app]
+# White-label: there is one app, so no package is restricted to some apps.
+# Instead the checker makes sure no client value (apps/<app>/clients/<id>/
+# client.json) appears in Dart code.

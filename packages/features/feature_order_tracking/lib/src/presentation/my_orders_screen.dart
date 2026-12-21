@@ -6,7 +6,7 @@ import 'package:feature_order_tracking/src/presentation/order_tracking_screen.da
 import 'package:flutter/material.dart';
 
 /// PRESENTATION layer. The shell sets [title] and [emptyMessage], so the same
-/// screen reads "My orders" in customer_app and "My deliveries" in courier_app.
+/// screen can read "My orders" or, in another app, "My deliveries".
 class MyOrdersScreen extends StatelessWidget {
   const MyOrdersScreen({
     super.key,

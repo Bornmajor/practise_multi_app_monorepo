@@ -42,7 +42,7 @@ class ClientConfig {
   /// Not a real client: the app keeps its own default look.
   static const demo = ClientConfig(
     id: 'demo',
-    displayName: 'Customer',
+    displayName: 'Order',
     tenantId: 'demo',
     features: {ClientFeatures.orderTracking},
   );
@@ -67,9 +67,8 @@ class ClientConfig {
   bool has(String feature) => features.contains(feature);
 
   /// `"order_tracking, loyalty"` → `{order_tracking, loyalty}`.
-  static Set<String> parseFeatures(String raw) => {
-    for (final f in raw.split(',')) f.trim(),
-  }..remove('');
+  static Set<String> parseFeatures(String raw) =>
+      {for (final f in raw.split(',')) f.trim()}..remove('');
 }
 
 /// Names of the optional features a client can switch on. A typo in

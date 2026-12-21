@@ -3,7 +3,7 @@ description: "Sign-in screen shared by all apps."
 publish_to: none
 resolution: workspace
 
-# USED BY: customer_app, courier_app, admin_app
+# USED BY: order_app
 
 environment:
   sdk: ^3.9.0

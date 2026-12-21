@@ -5,9 +5,9 @@ import 'package:domain/domain.dart';
 /// Signs a user in for ONE specific app.
 ///
 /// Each app creates this with its own [appRole]:
-///   customer_app → AuthRepository(api: …, appRole: Role.customer)
+///   order_app → AuthRepository(api: …, appRole: Role.customer)
 ///
-/// Signing into the customer app with a courier account is refused here. That
+/// Signing into the order app with a courier account is refused here. That
 /// is about user experience (a clear message). SECURITY still comes from the
 /// backend, which checks the role on every request anyway.
 class AuthRepository {

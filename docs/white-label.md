@@ -1,9 +1,9 @@
-# White-label apps (practice track)
+# White-label apps: architecture
 
-> Branch: `white-label-apps`. The role-based project (branch `role-based-apps`) is **role-based
-> apps on one platform**: customer / courier / admin, different features, one
-> backend. This branch practises the *other* common multi-app pattern:
-> **white-label**.
+> Branch: `white-label-apps`. One **restaurant ordering app** (`apps/order_app`)
+> that every client restaurant gets as *its own* branded app. The role-based
+> project (customer / courier / admin apps) lives on the `role-based-apps` branch;
+> this branch started fresh from its shared packages.
 
 ## 1. What white-label means
 
@@ -43,39 +43,63 @@ costs branding and configuration, not a new app.
 *(Vendors and their offerings change over time; treat these as illustrations
 of the pattern, not endorsements.)*
 
-## 3. How it works in Flutter
+## 3. Code organization
 
-The idea: **code is shared, brand is data.** Nothing client-specific is
-hard-coded in Dart: no client file in `lib/`, no `main_<client>.dart`, no
-`if (client == ...)`.
-
-### Code organization (steps 1–2 done)
+**Code is shared, clients are data.** Nothing client-specific is written in
+Dart: no client file in `lib/`, no `main_<client>.dart`, no `if (client == ...)`.
 
 ```
-apps/customer_app/
-├── clients/                      one folder per client: DATA ONLY
-│   ├── README.md                 keys and how to add a client
-│   ├── mama_pilau/client.json    name, tenantId, feature flags, colours (public values only)
-│   └── coast_grill/client.json
-├── config/                       dev / staging / prod: WHERE (server URL)
-└── lib/
-    ├── main_dev|staging|prod.dart    one per ENVIRONMENT, never per client
-    ├── app.dart                  title + colours from ClientConfig
-    ├── brand/customer_colors.dart    default look when no client file is given
-    └── navigation/home_menu.dart     hides optional features per client
-packages/foundation/core/         ClientConfig, ClientBrand, ClientFeatures (pure Dart)
-packages/ui/design_system/        AppColors.fromBrand: hex → colours (knows no clients)
-tools/check_dependencies.dart     fails if any client id, name or tenant appears in Dart code
+practise_multi_app_monorepo/
+├── apps/
+│   └── order_app/                    THE white-label app (one codebase)
+│       ├── clients/                  WHO: one folder per client, data only
+│       │   ├── README.md             keys + how to add a client
+│       │   ├── mama_pilau/client.json
+│       │   └── coast_grill/client.json
+│       ├── config/                   WHERE: dev.json · staging.json · prod.json
+│       ├── android/app/build.gradle.kts   env flavors (client flavors: step 4)
+│       ├── lib/
+│       │   ├── main_dev.dart         fake backend + practice login
+│       │   ├── main_staging.dart     real server over HTTP
+│       │   ├── main_prod.dart        real server over HTTP
+│       │   ├── app.dart              title + colours from ClientConfig
+│       │   ├── brand/default_colors.dart   look of the built-in demo client
+│       │   ├── di/app_dependencies.dart    creates and wires repositories
+│       │   └── navigation/home_menu.dart   menu; optional features per client
+│       └── test/app_test.dart
+├── packages/
+│   ├── foundation/core/              AppEnvironment (where) + ClientConfig (who), pure Dart
+│   ├── foundation/domain/            shared models
+│   ├── data/api_client/              fake or HTTP transport
+│   ├── data/auth/                    sign-in
+│   ├── ui/design_system/             theme + AppColors.fromBrand (knows no clients)
+│   ├── shell/app_bootstrap/          AppShell, FeatureMenu: login → home → sign-out
+│   └── features/                     catalog · checkout · order_tracking · login
+├── backend/fake_backend/             in-memory server for dev and tests
+├── tools/check_dependencies.dart     layer rules + "no client values in Dart code"
+└── .github/workflows/ci.yml          check:deps, analyze, test
 ```
 
-Why `clients/` sits **inside** the app and not at the repo root: Flutter only
-bundles assets from inside the package that declares them, so client logos
-must live under `apps/customer_app/`. It also shows that only the customer app
-is white-label.
+| Layer | Packages | May use |
+|---|---|---|
+| foundation | core, domain | nothing (pure Dart) |
+| data | api_client, auth | foundation |
+| ui | design_system | foundation |
+| feature | catalog, checkout, order_tracking, login | foundation, data, ui (never another feature) |
+| shell | app_bootstrap | the layers above |
+| app | order_app | everything |
 
-### How a client's values get into a build
+`tools/dependency_rules.yaml` holds these rules; `check:deps` enforces them in CI.
 
-Two files per build: the environment says *where*, the client says *who*.
+### Every build answers three questions
+
+| Question | Answered by | Chosen with |
+|---|---|---|
+| Which code? | `lib/main_<env>.dart` + packages | `-t lib/main_dev.dart` |
+| Where does it connect? | `config/<env>.json` | `--dart-define-from-file=config/dev.json` |
+| Who is it for? | `clients/<id>/client.json` | `--dart-define-from-file=clients/mama_pilau/client.json` |
+
+From `apps/order_app`:
 
 ```
 flutter run --flavor dev -t lib/main_dev.dart \
@@ -83,46 +107,70 @@ flutter run --flavor dev -t lib/main_dev.dart \
   --dart-define-from-file=clients/mama_pilau/client.json
 ```
 
-`ClientConfig.fromDefines()` reads them as **compile-time constants**, so a
-build holds only its own client. Verified: the mama_pilau release APK contains
-"Mama Pilau" and no "Coast Grill" / `coast_grill` / `tenant_coast_grill`.
-(Never load all clients' JSON at runtime: every app would ship every client.)
+`ClientConfig.fromDefines()` reads the client as **compile-time constants**, so
+a build holds only its own client. Never load all clients' JSON at runtime:
+every app would ship every client. Without a client file the app runs as the
+built-in `demo` client.
 
-Without a client file the app runs as the built-in `demo` client.
+### Rules
 
-| Piece | How |
-|---|---|
-| Colours | `BRAND_*` hex values → `AppColors.fromBrand` ✅ |
-| Name, tenant, flags | `CLIENT_NAME`, `TENANT_ID`, `CLIENT_FEATURES` → `ClientConfig` ✅ |
-| Feature on/off per client | `client.has(ClientFeatures.orderTracking)` in the home menu ✅. Hidden is not removed: the backend must refuse it too. Keep flags few: big differences belong in separate packages. |
-| Leak guard | `check:deps` fails if a client value appears in any `.dart` file, or if `CLIENT_ID` ≠ folder name ✅ |
-| App ID / store identity | Android `productFlavors` (`com.practise.mamapilau`, `com.practise.coastgrill`); iOS schemes + xcconfig per client |
-| Logo, icons, splash | `android/app/src/<flavor>/res` for icons; in-app logo via asset `flavors:` in the pubspec (Flutter 3.19+) |
-| Data separation | Backend scopes everything by `tenantId`, taken from the signed-in token; the app never filters other clients' data itself |
-| Environments | Two flavor dimensions: `client` × `env` (e.g. `mamaPilauDev`, `coastGrillProd`) |
+1. **Clients are data.** A new client is a new folder, never new Dart code.
+2. **Entry points are per environment**, not per client: 3 main files for any number of clients.
+3. **Shared packages know no clients.** `check:deps` fails if a client id, name
+   or tenant appears in any `.dart` file, or if `CLIENT_ID` ≠ its folder name.
+4. **Flags hide, the backend forbids.** A hidden feature still ships in the APK.
+5. **Tenant comes from the backend.** Data is scoped by `tenantId`, checked on
+   the server from the signed-in user; the app never filters other clients' data.
+6. **Only public values** in `client.json` and `config/`: anything in an app can be extracted.
 
-## 4. Practice steps (to build)
+### What each piece does per client
 
-Each step has a **Done when** check, like `roadmap.md`.
+| Piece | How | Status |
+|---|---|---|
+| Name, tenant, flags | `CLIENT_NAME`, `TENANT_ID`, `CLIENT_FEATURES` → `ClientConfig` | ✅ |
+| Colours | `BRAND_*` hex → `AppColors.fromBrand` | ✅ |
+| Optional features | `client.has(ClientFeatures.orderTracking)` in the home menu | ✅ |
+| Leak guard | `check:deps` | ✅ |
+| Environments | Android flavors `dev` / `staging` / `prod` | ✅ |
+| App ID / store identity | `client` × `env` flavor dimensions (`mamaPilauDev`, `coastGrillProd`) | step 4 |
+| Logo, icons, splash | `android/app/src/<client>/res`; in-app logo via asset `flavors:` (Flutter 3.19+) | step 4 |
+| Data per tenant | `api_client` sends the tenant; `fake_backend` scopes products by it | step 3 |
 
-1. ✅ **Pick the app.** Make `customer_app` white-label for two fake restaurants.
-   *Done when:* `clients/mama_pilau` and `clients/coast_grill` exist with a `client.json`.
-2. ✅ **Brand from data.** Load colours and app name from the client file instead of `lib/brand/`.
-   *Done when:* running with each client file shows different colours and title.
+`clients/` sits **inside** the app, not at the repo root, because Flutter only
+bundles assets from inside the package that declares them.
+
+## 4. Commands
+
+From the repo root:
+
+```
+flutter pub get
+dart run melos run check:deps
+dart run melos run analyze
+dart run melos run test
+```
+
+## 5. Practice steps
+
+Each step has a **Done when** check.
+
+1. ✅ **One app, two clients.** `apps/order_app` with `clients/mama_pilau` and `clients/coast_grill`.
+   *Done when:* each has a `client.json`.
+2. ✅ **Brand from data.** Colours, title and feature flags come from the client file.
+   *Done when:* running with each client file shows different colours, title and menu.
 3. **Tenant in the backend.** Give `fake_backend` products per `tenantId`; the
    API client sends the tenant with each request.
    *Done when:* each client sees only its own menu; a test proves client A cannot read client B's products.
-4. **Android flavors.** One `productFlavor` per client with its own `applicationId` and launcher icon.
-   *Done when:* both apps install side by side on one phone with different icons and names.
+4. **Android client flavors.** A `client` dimension next to `env`, each client with its own `applicationId`, name and launcher icon.
+   *Done when:* both clients install side by side on one phone with different icons and names.
 5. **iOS schemes.** One scheme + xcconfig per client (bundle ID, display name).
    *Done when:* both build in Xcode with the right identity.
-6. **Leak check.** Like the geolocator experiment on `role-based-apps`: build release APKs and confirm
-   client A's logo, name and config are **not** inside client B's APK.
-   *Done when:* searching each APK finds only its own client's assets and values.
-7. **Add a third client** with config only, no Dart changes.
-   *Done when:* a new client takes one folder + one flavor entry. That is the payoff.
+6. **Leak check on every client.** Build each client's release APK and search it.
+   *Done when:* each APK holds only its own client's name, assets and values.
+7. **Add a third client** with config only.
+   *Done when:* a new client takes one folder + one flavor entry, no Dart changes.
 
-## 5. Trade-offs
+## 6. Trade-offs
 
 - **Pros:** cheap per client, one bug fix reaches everyone, fast onboarding of new clients.
 - **Cons:** every client is on the same release train; heavy per-client customisation turns

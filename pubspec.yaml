@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Workspace root. Holds NO app code – it only lists the members and tooling.
-#   apps/      → thin app shells (what gets built and shipped)
+#   apps/      → order_app, the white-label app (one build per client)
 #   packages/  → shared + feature code (what apps pick from)
 # Every member listed below must have `resolution: workspace` in its pubspec.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -26,16 +26,10 @@ workspace:
   - packages/features/feature_order_tracking
   - packages/features/feature_catalog
   - packages/features/feature_checkout
-  - packages/features/feature_delivery_jobs
-  - packages/features/feature_live_location
-  - packages/features/feature_admin_dashboard
-  - packages/features/feature_user_management
   # backend (stand-in server – used by apps during development)
   - backend/fake_backend
-  # apps (shells)
-  - apps/customer_app
-  - apps/courier_app
-  - apps/admin_app
+  # the white-label app: one codebase, one build per client
+  - apps/order_app
 
 dev_dependencies:
   flutter_lints: ^6.0.0

@@ -1,0 +1,34 @@
+name: order_app
+description: "White-label restaurant ordering app. One codebase; each client gets its own branded build."
+publish_to: none
+version: 1.0.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+
+# ─── THE GATE ──────────────────────────────────────────────────────────
+# Every client build gets exactly these packages. Clients differ only in
+# data (clients/<id>/client.json), never in which packages they get.
+dependencies:
+  flutter:
+    sdk: flutter
+  api_client:
+  app_bootstrap:
+  auth:
+  core:
+  design_system:
+  domain:
+  fake_backend: # dev stand-in server; imported ONLY by lib/main_dev.dart
+  feature_catalog:
+  feature_checkout:
+  feature_order_tracking:
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  # Used when no --flavor is given (Android). iOS needs matching schemes first.
+  default-flavor: dev
