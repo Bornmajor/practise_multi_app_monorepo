@@ -2,7 +2,7 @@
     <!-- Staging and prod talk to a real server over HTTP. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="@string/app_name"
+        android:label="${clientName}${envLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

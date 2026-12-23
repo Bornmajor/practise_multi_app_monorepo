@@ -29,28 +29,44 @@ android {
         versionName = flutter.versionName
     }
 
-    // Environments: dev / staging / prod. Each gets its own app ID suffix and
-    // name, so all three install side by side. Dart code is picked with
-    // -t lib/main_<env>.dart. Per-client flavors (own app ID and icon per
-    // client) are the next step, see docs/white-label.md.
-    buildFeatures {
-        resValues = true // needed for resValue("string", "app_name", ...) below
-    }
-    flavorDimensions += "env"
+    // Every build combines one CLIENT (who) with one ENVIRONMENT (where), e.g.
+    // `--flavor mamaPilauDev`. The client sets the app ID and name; the
+    // environment adds a suffix to both, so all variants install side by side.
+    // "client" is listed first, so it also comes first in the variant name.
+    // The Dart half (colours, tenant, features) comes from
+    // clients/<client>/client.json: always pass the file of the SAME client.
+    flavorDimensions += listOf("client", "env")
     productFlavors {
+        // Built-in demo client: plain `flutter run`, no client.json.
+        create("demo") {
+            dimension = "client"
+            applicationId = "com.practise.order_app"
+            manifestPlaceholders["clientName"] = "Order"
+        }
+        create("mamaPilau") {
+            dimension = "client"
+            applicationId = "com.practise.mamapilau"
+            manifestPlaceholders["clientName"] = "Mama Pilau"
+        }
+        create("coastGrill") {
+            dimension = "client"
+            applicationId = "com.practise.coastgrill"
+            manifestPlaceholders["clientName"] = "Coast Grill"
+        }
+
         create("dev") {
             dimension = "env"
             applicationIdSuffix = ".dev"
-            resValue("string", "app_name", "Order DEV")
+            manifestPlaceholders["envLabel"] = " DEV"
         }
         create("staging") {
             dimension = "env"
             applicationIdSuffix = ".stg"
-            resValue("string", "app_name", "Order STG")
+            manifestPlaceholders["envLabel"] = " STG"
         }
         create("prod") {
             dimension = "env"
-            resValue("string", "app_name", "Order")
+            manifestPlaceholders["envLabel"] = ""
         }
     }
 

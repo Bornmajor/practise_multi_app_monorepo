@@ -57,7 +57,7 @@ practise_multi_app_monorepo/
 │       │   ├── mama_pilau/client.json
 │       │   └── coast_grill/client.json
 │       ├── config/                   WHERE: dev.json · staging.json · prod.json
-│       ├── android/app/build.gradle.kts   env flavors (client flavors: step 4)
+│       ├── android/app/build.gradle.kts   flavors: client × env
 │       ├── lib/
 │       │   ├── main_dev.dart         fake backend + practice login
 │       │   ├── main_staging.dart     real server over HTTP
@@ -102,7 +102,7 @@ practise_multi_app_monorepo/
 From `apps/order_app`:
 
 ```
-flutter run --flavor dev -t lib/main_dev.dart \
+flutter run --flavor mamaPilauDev -t lib/main_dev.dart \
   --dart-define-from-file=config/dev.json \
   --dart-define-from-file=clients/mama_pilau/client.json
 ```
@@ -131,9 +131,8 @@ built-in `demo` client.
 | Colours | `BRAND_*` hex → `AppColors.fromBrand` | ✅ |
 | Optional features | `client.has(ClientFeatures.orderTracking)` in the home menu | ✅ |
 | Leak guard | `check:deps` | ✅ |
-| Environments | Android flavors `dev` / `staging` / `prod` | ✅ |
-| App ID / store identity | `client` × `env` flavor dimensions (`mamaPilauDev`, `coastGrillProd`) | step 4 |
-| Logo, icons, splash | `android/app/src/<client>/res`; in-app logo via asset `flavors:` (Flutter 3.19+) | step 4 |
+| App ID and name | Android flavors, `client` × `env`: `mamaPilauDev` = `com.practise.mamapilau.dev`, "Mama Pilau DEV" | ✅ |
+| Logo, icons, splash | `android/app/src/<flavor>/res`; in-app logo via asset `flavors:` (Flutter 3.19+) | step 4 |
 | Data per tenant | `api_client` sends the tenant; `fake_backend` scopes products by it | step 3 |
 
 `clients/` sits **inside** the app, not at the repo root, because Flutter only
@@ -161,7 +160,10 @@ Each step has a **Done when** check.
 3. **Tenant in the backend.** Give `fake_backend` products per `tenantId`; the
    API client sends the tenant with each request.
    *Done when:* each client sees only its own menu; a test proves client A cannot read client B's products.
-4. **Android client flavors.** A `client` dimension next to `env`, each client with its own `applicationId`, name and launcher icon.
+4. **Android client flavors.** A `client` dimension next to `env`.
+   - ✅ Own `applicationId` and name per client.
+   - Own launcher icon per client, in `android/app/src/<flavor>/res/`.
+
    *Done when:* both clients install side by side on one phone with different icons and names.
 5. **iOS schemes.** One scheme + xcconfig per client (bundle ID, display name).
    *Done when:* both build in Xcode with the right identity.

@@ -7,7 +7,7 @@
 > branch. Overview of both: the `main` branch README.
 
 **White-label:** the same app, rebranded for many client businesses. Each
-client gets its own name, colours, features and (next step) app ID and icon,
+client gets its own name, colours, features, app ID and (next step) icon,
 but all of them are built from **one** codebase: `apps/order_app`.
 
 Full architecture, code organization and practice steps:
@@ -36,11 +36,13 @@ flutter pub get
 Run a client (from `apps/order_app`):
 
 ```
-flutter run --flavor dev -t lib/main_dev.dart --dart-define-from-file=config/dev.json --dart-define-from-file=clients/mama_pilau/client.json
+flutter run --flavor mamaPilauDev -t lib/main_dev.dart --dart-define-from-file=config/dev.json --dart-define-from-file=clients/mama_pilau/client.json
 ```
 
-Swap `mama_pilau` for `coast_grill` to see another client. Without the client
-file the app runs as the built-in demo client.
+For the other client use `--flavor coastGrillDev` and `clients/coast_grill/client.json`.
+Change **both**: the flavor sets the app ID and name, the file sets colours and
+features, and nothing checks yet that they match. Plain `flutter run` starts the
+built-in demo client.
 
 Check everything (also runs in CI, [ci.yml](.github/workflows/ci.yml)):
 
@@ -53,7 +55,8 @@ dart run melos run test
 ## Add a client
 
 Copy a folder in `apps/order_app/clients/`, rename it, change its
-`client.json`. No Dart changes. See
+`client.json`, and add its flavor in `android/app/build.gradle.kts`. No Dart
+changes. See
 [clients/README.md](apps/order_app/clients/README.md).
 
 ## Requirements

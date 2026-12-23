@@ -11,16 +11,18 @@ Run a client in an environment by passing **two** files: the environment
 (where) and the client (who):
 
 ```
-flutter run --flavor dev -t lib/main_dev.dart --dart-define-from-file=config/dev.json --dart-define-from-file=clients/mama_pilau/client.json
+flutter run --flavor mamaPilauDev -t lib/main_dev.dart --dart-define-from-file=config/dev.json --dart-define-from-file=clients/mama_pilau/client.json
 ```
 
-Without a client file the app runs as the built-in `demo` client.
+The flavor (`<client><Env>`) and `client.json` must be for the same client;
+nothing checks this yet. Plain `flutter run` starts the built-in `demo` client.
 
 ## Adding a client
 
 1. Copy a folder, rename it to the new client id.
 2. Change the values in `client.json` (`CLIENT_ID` must match the folder name).
-3. Run it with the command above. No Dart changes.
+3. Add a `client` flavor in `android/app/build.gradle.kts` (app ID and name).
+4. Run it with the command above. No Dart changes.
 
 ## Keys
 
