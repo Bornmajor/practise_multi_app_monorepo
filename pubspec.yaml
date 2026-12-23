@@ -34,6 +34,7 @@ workspace:
 dev_dependencies:
   flutter_lints: ^6.0.0
   melos: ^7.0.0
+  image: ^4.9.0 # used by tools/generate_client_assets.dart
   yaml: ^3.1.0 # used by tools/check_dependencies.dart
 
 # Melos reads its config from here (Melos 7 works on top of pub workspaces).
@@ -57,6 +58,12 @@ melos:
     check:deps:
       description: Check the dependency rules in tools/dependency_rules.yaml.
       run: dart run tools/check_dependencies.dart
+    gen:clients:
+      description: Generate each client's Android icon and splash from its logo and colour.
+      run: dart run tools/generate_client_assets.dart
+    check:clients:
+      description: Check that the generated client icons and splash are up to date.
+      run: dart run tools/generate_client_assets.dart --check
     format:
       description: Format all Dart code in the repo.
       run: dart format .

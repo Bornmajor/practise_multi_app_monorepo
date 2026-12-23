@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo client defaults. Real clients replace them in src/<flavor>/res. -->
+<resources>
+    <color name="splash_background">#FFFFFF</color>
+</resources>

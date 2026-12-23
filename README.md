@@ -7,7 +7,7 @@
 > branch. Overview of both: the `main` branch README.
 
 **White-label:** the same app, rebranded for many client businesses. Each
-client gets its own name, colours, features, app ID and (next step) icon,
+client gets its own name, colours, features, app ID, icon and splash,
 but all of them are built from **one** codebase: `apps/order_app`.
 
 Full architecture, code organization and practice steps:
@@ -17,7 +17,7 @@ Full architecture, code organization and practice steps:
 
 ```
 apps/order_app/
-  clients/<id>/client.json   WHO: one folder per client restaurant (data only)
+  clients/<id>/              WHO: client.json + logo.png per restaurant (data only)
   config/<env>.json          WHERE: dev · staging · prod
   lib/main_<env>.dart        one entry point per environment, never per client
 packages/                    foundation · data · ui · shell · features (shared code)
@@ -55,8 +55,9 @@ dart run melos run test
 ## Add a client
 
 Copy a folder in `apps/order_app/clients/`, rename it, change its
-`client.json`, and add its flavor in `android/app/build.gradle.kts`. No Dart
-changes. See
+`client.json`, and add its flavor in `android/app/build.gradle.kts`.
+Replace `logo.png` and run `dart run melos run gen:clients` for its icon and
+splash. No Dart changes. See
 [clients/README.md](apps/order_app/clients/README.md).
 
 ## Requirements

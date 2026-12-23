@@ -29,6 +29,9 @@ jobs:
       - name: Dependency rules
         run: dart run melos run check:deps
 
+      - name: Client icons and splash are up to date
+        run: dart run melos run check:clients
+
       - name: Pick affected packages
         id: scope
         run: |
