@@ -3,6 +3,8 @@
 **One Flutter codebase → many apps.** A practice monorepo for the two most
 common multi-app patterns. Each one has its own branch with the details.
 
+**New here? Start with the [summary of both approaches](docs/summary.md).**
+
 ## Role-based apps on one platform
 
 Different apps for **different users of one business**, with different
